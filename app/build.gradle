@@ -1,0 +1,381 @@
+// -PpocketouyaLibrary builds PocketRelic as an Android library (.aar) for the Windows Phone
+// edition, whose APK is assembled by WPR's .NET build (see winphone/README.md).
+def asLibrary = project.hasProperty('pocketouyaLibrary')
+apply plugin: asLibrary ? 'com.android.library' : 'com.android.application'
+
+android {
+    namespace 'com.hcode91.pocketrelic'
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 29
+        if (!asLibrary) {
+            applicationId 'com.hcode91.pocketrelic'
+            targetSdk 35
+            versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+            // CI sets APP_VERSION: the tag's version for a release (v0.2.0), else 0.1.<run>.
+            versionName((System.getenv('APP_VERSION') ?: ("0.1." + (System.getenv('GITHUB_RUN_NUMBER') ?: 'dev'))).replaceFirst('^v', ''))
+        }
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_static', '-DCMAKE_BUILD_TYPE=Release'
+                targets 'pocketouya_engine'
+            }
+        }
+    }
+
+    // Native engine (32-bit ARM translator) – see engine/ and docs/development-log.md.
+    externalNativeBuild {
+        cmake {
+            path file('../engine/CMakeLists.txt')
+            version '3.22.1+'
+        }
+    }
+    // Use the newest NDK installed on the build machine (its folder name is the version).
+    if (System.getenv('ANDROID_NDK_LATEST_HOME')) {
+        def ndkDir = new File(System.getenv('ANDROID_NDK_LATEST_HOME'))
+        ndkPath ndkDir.path
+        ndkVersion ndkDir.name
+    }
+
+    // Fixed key in the repo so each CI build installs over the last one.
+    if (!asLibrary) signingConfigs {
+        // Official builds: the private release key from CI secrets (see docs/signing.md).
+        // Without it (forks, local builds) the public test key in the repo is used.
+        ci {
+            def releaseStore = System.getenv('POCKETRELIC_KEYSTORE')
+            def releasePassword = System.getenv('POCKETRELIC_KEYSTORE_PASSWORD')
+            boolean useRelease = releaseStore && releasePassword
+            storeFile useRelease ? file(releaseStore) : file('ci.keystore')
+            storePassword useRelease ? releasePassword : 'android'
+            keyAlias useRelease ? 'pocketrelic' : 'app'
+            keyPassword useRelease ? releasePassword : 'android'
+        }
+    }
+
+    if (!asLibrary) buildTypes {
+        debug { signingConfig signingConfigs.ci }
+        release { signingConfig signingConfigs.ci; minifyEnabled false }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        resources { excludes += ['META-INF/*'] }
+    }
+}
+
+def hostGuavaVersion = '33.3.1-android'
+dependencies {
+    // Google's APK signing library (same code as the apksigner tool).
+    implementation 'com.android.tools.build:apksig:8.7.3'
+    implementation 'org.smali:dexlib2:2.5.2'
+    // dexlib2 exposes Guava types in public signatures but declares Guava at
+    // runtime scope. Our compiler also needs it when resolving overloads.
+    implementation "com.google.guava:guava:${hostGuavaVersion}"
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+}
+
+// Compile our own bridge into a separate DEX resource for the optional game profile.
+// Game/vendor code is never copied into this project.
+def bridgeClasses = layout.buildDirectory.dir('game-bridge/classes')
+def bridgeDex = layout.buildDirectory.dir('game-bridge/dex')
+def bridgeRes = layout.buildDirectory.dir('generated/game-bridge/res')
+def compileBridge = tasks.register('compileGameBridge', JavaCompile) {
+    source rootProject.fileTree('game-bridge/src') { include '**/*.java' }
+    classpath = files(android.bootClasspath)
+    destinationDirectory = bridgeClasses
+    sourceCompatibility = '8'
+    targetCompatibility = '8'
+}
+def dexBridge = tasks.register('dexGameBridge', JavaExec) {
+    dependsOn compileBridge
+    classpath = files(new File(android.sdkDirectory, "build-tools/${android.buildToolsVersion}/lib/d8.jar"))
+    mainClass = 'com.android.tools.r8.D8'
+    inputs.dir bridgeClasses
+    outputs.file bridgeRes.map { it.file('raw/game_bridge.dex') }
+    doFirst {
+        def output = bridgeDex.get().asFile
+        output.mkdirs()
+        args = ['--release', '--min-api', '23', '--lib', android.bootClasspath[0].path,
+                '--output', output.path] + fileTree(bridgeClasses.get().asFile).matching { include '**/*.class' }.files.collect { it.path }
+    }
+    doLast {
+        copy { from new File(bridgeDex.get().asFile, 'classes.dex'); into new File(bridgeRes.get().asFile, 'raw'); rename { 'game_bridge.dex' } }
+    }
+}
+android.sourceSets.main.res.srcDir bridgeRes
+
+// Licence notices (scripts/make-notices.py), shown under Manage -> Licences. The folder holds only
+// that file, so nothing else from it is packaged.
+android.sourceSets.main.assets.srcDir rootProject.file('notices')
+tasks.named('preBuild').configure { dependsOn dexBridge }
+
+// Opt-in low-address helper (pocketouya.low-addresses): one small 32-bit ARM library that the
+// converter adds to a game when asked. Built with the NDK's clang straight into a raw resource.
+def lowAddrRes = layout.buildDirectory.dir('generated/lowaddr/res')
+def buildLowAddr = tasks.register('buildLowAddressHelper', Exec) {
+    def src = rootProject.file('lowaddr/pocketouya_lowaddr.c')
+    inputs.files(src, rootProject.file('lowaddr/pocketouya_lowaddr.h'))
+    def out = lowAddrRes.map { it.file('raw/pocketouya_lowaddr.so') }
+    outputs.file out
+    doFirst {
+        def ndk = android.ndkDirectory
+        def host = ['linux-x86_64', 'darwin-x86_64', 'windows-x86_64'].find { new File(ndk, "toolchains/llvm/prebuilt/$it/bin").isDirectory() }
+        if (host == null) throw new GradleException("NDK clang not found under $ndk")
+        def clang = new File(ndk, "toolchains/llvm/prebuilt/$host/bin/clang" + (host.startsWith('windows') ? '.exe' : ''))
+        def target = out.get().asFile
+        target.parentFile.mkdirs()
+        commandLine clang.path, '--target=armv7a-linux-androideabi21', '-shared', '-fPIC', '-O2', '-Wall', '-Werror',
+                '-fvisibility=hidden', '-Wl,--build-id=sha1', '-Wl,-z,noexecstack', '-s',
+                '-I', rootProject.file('lowaddr').path, '-o', target.path, src.path, '-llog'
+    }
+}
+android.sourceSets.main.res.srcDir lowAddrRes
+tasks.named('preBuild').configure { dependsOn buildLowAddr }
+
+// Cheat-menu memory helper: process_vm_readv/writev for the game's own memory (Android blocks
+// /proc/self/mem). Added to a game only when "Cheat menu" is ticked, in each ARM ABI it ships.
+def cheatRes = layout.buildDirectory.dir('generated/cheatmem/res')
+[[name: 'v7a', target: 'armv7a-linux-androideabi21'], [name: 'arm64', target: 'aarch64-linux-android21']].each { abi ->
+    def task = tasks.register("buildCheatMemoryHelper_${abi.name}", Exec) {
+        def src = rootProject.file('cheatmem/pocketouya_cheatmem.c')
+        inputs.file src
+        def out = cheatRes.map { it.file("raw/pocketouya_cheatmem_${abi.name}.so") }
+        outputs.file out
+        doFirst {
+            def ndk = android.ndkDirectory
+            def host = ['linux-x86_64', 'darwin-x86_64', 'windows-x86_64'].find { new File(ndk, "toolchains/llvm/prebuilt/$it/bin").isDirectory() }
+            if (host == null) throw new GradleException("NDK clang not found under $ndk")
+            def clang = new File(ndk, "toolchains/llvm/prebuilt/$host/bin/clang" + (host.startsWith('windows') ? '.exe' : ''))
+            def target = out.get().asFile
+            target.parentFile.mkdirs()
+            commandLine clang.path, "--target=${abi.target}", '-shared', '-fPIC', '-O2', '-Wall', '-Werror', '-fvisibility=hidden',
+                    '-Wl,-soname,libpocketouya_cheatmem.so', '-Wl,--build-id=sha1', '-Wl,-z,noexecstack', '-Wl,-z,max-page-size=16384', '-s',
+                    '-o', target.path, src.path
+        }
+    }
+    tasks.named('preBuild').configure { dependsOn task }
+}
+android.sourceSets.main.res.srcDir cheatRes
+
+// GPU-limit shim (ouya.gles-vertex-attribs): libpogles.so caps GL_MAX_VERTEX_ATTRIBS at the OUYA's 16
+// for Scaleform's Unity plugin; everything else resolves to libGLESv2.so through its dependency.
+def glesRes = layout.buildDirectory.dir('generated/glcaps/res')
+def buildGles = tasks.register('buildGlesLimitShim', Exec) {
+    def src = rootProject.file('glcaps/pocketouya_gles.c')
+    inputs.file src
+    def out = glesRes.map { it.file('raw/pocketouya_gles.so') }
+    outputs.file out
+    doFirst {
+        def ndk = android.ndkDirectory
+        def host = ['linux-x86_64', 'darwin-x86_64', 'windows-x86_64'].find { new File(ndk, "toolchains/llvm/prebuilt/$it/bin").isDirectory() }
+        if (host == null) throw new GradleException("NDK clang not found under $ndk")
+        def clang = new File(ndk, "toolchains/llvm/prebuilt/$host/bin/clang" + (host.startsWith('windows') ? '.exe' : ''))
+        def target = out.get().asFile
+        target.parentFile.mkdirs()
+        commandLine clang.path, '--target=armv7a-linux-androideabi21', '-shared', '-fPIC', '-O2', '-Wall', '-Werror',
+                '-fvisibility=hidden', '-Wl,-soname,libpogles.so', '-Wl,--build-id=sha1', '-Wl,-z,noexecstack', '-s',
+                '-o', target.path, src.path, '-Wl,--no-as-needed', '-lGLESv2', '-ldl'
+    }
+}
+android.sourceSets.main.res.srcDir glesRes
+tasks.named('preBuild').configure { dependsOn buildGles }
+
+// Pure JVM protocol/DEX tests. The fake Android/Unity classes are test-only and
+// never enter the app APK or the injected bridge resource.
+configurations { hostTestDeps }
+dependencies {
+    hostTestDeps 'org.smali:dexlib2:2.5.2'
+    hostTestDeps "com.google.guava:guava:${hostGuavaVersion}"
+    hostTestDeps 'org.json:json:20240303'
+}
+def hostTestClasses = layout.buildDirectory.dir('host-tests/classes')
+def compileHostTests = tasks.register('compileHostTests', JavaCompile) {
+    source files('src/main/java/com/hcode91/pocketrelic/GameCompatibilityPatcher.java',
+            'src/main/java/com/hcode91/pocketrelic/GameMakerPadPatcher.java',
+            'src/main/java/com/hcode91/pocketrelic/ModernApkDoctor.java',
+            'src/main/java/com/hcode91/pocketrelic/ApkRepairAssessment.java',
+            'src/main/java/com/hcode91/pocketrelic/CompatibilityEvidence.java',
+            'src/main/java/com/hcode91/pocketrelic/WritableRelocationRule.java',
+            'src/main/java/com/hcode91/pocketrelic/OuyaServiceCleanupRule.java',
+            'src/main/java/com/hcode91/pocketrelic/AirLoaderDiagnosticsRule.java',
+            'src/main/java/com/hcode91/pocketrelic/NdkDependencyPathRule.java',
+            'src/main/java/com/hcode91/pocketrelic/LegacySdkCrashRules.java',
+            'src/main/java/com/hcode91/pocketrelic/DeviceIdRule.java',
+            'src/main/java/com/hcode91/pocketrelic/CallGuardRules.java',
+            'src/main/java/com/hcode91/pocketrelic/StubLibraryWriter.java',
+            'src/main/java/com/hcode91/pocketrelic/PrivateLibraryStubs.java',
+            'src/main/java/com/hcode91/pocketrelic/UnityEmbeddedRuntimePromotion.java',
+            'src/main/java/com/hcode91/pocketrelic/OuyaStoreOfflineRule.java',
+            'src/main/java/com/hcode91/pocketrelic/OuyaGameDataLocalRule.java',
+            'src/main/java/com/hcode91/pocketrelic/GlUniformCountRule.java',
+            'src/main/java/com/hcode91/pocketrelic/TvLayoutRule.java',
+            'src/main/java/com/hcode91/pocketrelic/TvLandscapeRule.java',
+            'src/main/java/com/hcode91/pocketrelic/TvScreenSizeRule.java',
+            'src/main/java/com/hcode91/pocketrelic/WideScreenRule.java',
+            'src/main/java/com/hcode91/pocketrelic/InputConfigRule.java',
+            'src/main/java/com/hcode91/pocketrelic/ObbImport.java',
+            'src/main/java/com/hcode91/pocketrelic/LowAddressRule.java',
+            'src/main/java/com/hcode91/pocketrelic/LaunchHook.java',
+            'src/main/java/com/hcode91/pocketrelic/SurfaceDetachRule.java',
+            'src/main/java/com/hcode91/pocketrelic/ScaleformGlesRule.java',
+            'src/main/java/com/hcode91/pocketrelic/UhidGamepad.java',
+            'src/main/java/com/hcode91/pocketrelic/StoreClient.java',
+            'src/main/java/com/hcode91/pocketrelic/OuyaControllerPlayersRule.java',
+            'src/main/java/com/hcode91/pocketrelic/OuyaAccountRule.java',
+            'src/main/java/com/hcode91/pocketrelic/AndEngineBase64Rule.java',
+            'src/main/java/com/hcode91/pocketrelic/ClickteamSurfaceLayoutRule.java',
+            'src/main/java/com/hcode91/pocketrelic/JavascriptInterfaceRule.java',
+            'src/main/java/com/hcode91/pocketrelic/WebViewThreadRule.java',
+            'src/main/java/com/hcode91/pocketrelic/DetectedFinalizerRule.java',
+            'src/main/java/com/hcode91/pocketrelic/SharedCompatibilityRepairs.java',
+            'src/main/java/com/hcode91/pocketrelic/ExperimentalUnityRuntimeRepair.java',
+            'src/main/java/com/hcode91/pocketrelic/UnityCpuStringRule.java',
+            'src/main/java/com/hcode91/pocketrelic/ArmFinalizerDetector.java',
+            'src/main/java/com/hcode91/pocketrelic/NativeStartupChecks.java',
+            'src/main/java/com/hcode91/pocketrelic/ArmRuntimePicRepair.java',
+            'src/main/java/com/hcode91/pocketrelic/NativeRuntimeRepair.java',
+            'src/main/java/com/hcode91/pocketrelic/MarmaladeRuntimeRepair.java',
+            'src/main/java/com/hcode91/pocketrelic/ArmLiteralPicRepair.java',
+            'src/main/java/com/hcode91/pocketrelic/EngineInput.java',
+            'src/main/java/com/hcode91/pocketrelic/ApkRebuilder.java',
+            'src/main/java/com/hcode91/pocketrelic/ConversionRecord.java',
+            'src/main/java/com/hcode91/pocketrelic/ManifestPatcher.java',
+            'src/main/java/com/hcode91/pocketrelic/TombstoneText.java')
+    source rootProject.fileTree('game-bridge/src') { include '**/*.java'; exclude '**/TouchControls.java'; exclude '**/CheatMenu.java'; exclude '**/AndroidPadSink.java'; exclude '**/AirPadSink.java'; exclude '**/VirtualDeviceSink.java' }
+    source rootProject.fileTree('tests/bridge-stubs') { include '**/*.java' }
+    source rootProject.files(
+            'tests/PlatformCrashRulesTest.java',
+            'tests/LegacyServiceStartTest.java',
+            'tests/DeviceIdRuleTest.java',
+            'tests/OuyaGameDataLocalRuleTest.java',
+            'tests/GlUniformCountRuleTest.java',
+            'tests/OuyaAccountAndEngineRulesTest.java',
+            'tests/OuyaStoreOfflineRuleTest.java',
+            'tests/OuyaControllerPlayersRuleTest.java',
+            'tests/TvLayoutRuleTest.java',
+            'tests/TvLandscapeRuleTest.java',
+            'tests/TvScreenSizeRuleTest.java',
+            'tests/ObbImportTest.java',
+            'tests/LowAddressRuleTest.java',
+            'tests/SurfaceDetachRuleTest.java',
+            'tests/ScaleformGlesRuleTest.java',
+            'tests/UhidGamepadTest.java',
+            'tests/VirtualPadStateTest.java',
+            'tests/MemoryScannerTest.java',
+            'tests/StoreClientTest.java',
+            'tests/TombstoneTextTest.java',
+            'tests/ClickteamSurfaceLayoutRuleTest.java',
+            'tests/JavascriptInterfaceRuleTest.java',
+            'tests/WebViewThreadRuleTest.java',
+            'tests/CallGuardRulesTest.java',
+            'tests/GameMakerPadTest.java',
+            'tests/PrivateLibraryStubsTest.java',
+            'tests/UnityEmbeddedRuntimePromotionTest.java',
+            'tests/GeneralCompatibilityTest.java', 'tests/LegacyOuyaInputTest.java', 'tests/AirLoaderDiagnosticsTest.java', 'tests/SharedCompatibilityRulesTest.java', 'tests/ModernApkDoctorTest.java', 'tests/NativeRuntimeRepairTest.java', 'tests/MarmaladeRuntimeRepairTest.java', 'tests/ArmLiteralPicRepairTest.java', 'tests/EngineInputTest.java', 'tests/VirtualPadTest.java', 'tests/OuyaPadSinkTest.java', 'tests/MarmaladePadSinkTest.java', 'tests/HostTests.java')
+    classpath = configurations.hostTestDeps
+    destinationDirectory = hostTestClasses
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+}
+tasks.register('testHost', JavaExec) {
+    dependsOn compileHostTests
+    classpath = files(hostTestClasses) + configurations.hostTestDeps
+    mainClass = 'HostTests'
+}
+
+
+// Read-only prototype: intentionally NOT called by any production repair path.
+def structuralClasses = layout.buildDirectory.dir('structural-tests/classes')
+def compileStructuralTests = tasks.register('compileStructuralDetectorTests', JavaCompile) {
+    dependsOn compileHostTests
+    source files('src/main/java/com/hcode91/pocketrelic/CompatibilityEvidence.java',
+                 'src/main/java/com/hcode91/pocketrelic/ArmFinalizerDetector.java')
+    source rootProject.fileTree('tests/structural') { include '**/*.java' }
+    classpath = files(hostTestClasses) + configurations.hostTestDeps
+    destinationDirectory = structuralClasses
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+}
+tasks.register('testStructuralDetector', JavaExec) {
+    dependsOn compileStructuralTests
+    classpath = files(structuralClasses, hostTestClasses) + configurations.hostTestDeps
+    mainClass = 'com.hcode91.pocketrelic.ArmFinalizerDetectorTest'
+    doFirst { def out=layout.buildDirectory.file('reports/structural/generated.json').get().asFile; out.parentFile.mkdirs(); args out.path }
+}
+tasks.register('auditNativeProfileMatrix', JavaExec) {
+    dependsOn compileStructuralTests
+    classpath = files(structuralClasses, hostTestClasses) + configurations.hostTestDeps
+    mainClass = 'com.hcode91.pocketrelic.NativeProfileMatrixAudit'
+    doFirst {
+        if (!project.hasProperty('nativeFixtureIndex')) throw new GradleException('Supply -PnativeFixtureIndex=/private/fixture-index.json; missing fixtures never count as passes')
+        def out=layout.buildDirectory.file('reports/structural/native-matrix.json').get().asFile; out.parentFile.mkdirs()
+        args rootProject.file('tests/native-profile-matrix.json').path, project.property('nativeFixtureIndex'), out.path
+    }
+}
+
+// Per-phone game signing (ApkSigning) checked with apksig's own verifier on the host JVM.
+// Needs any APK: gradle :app:testApkSigning -PsigningTestApk=path/to.apk
+configurations { signingHostTests }
+dependencies { signingHostTests 'com.android.tools.build:apksig:8.7.3' }
+def signingTestClasses = layout.buildDirectory.dir('signing-tests/classes')
+def compileSigningTests = tasks.register('compileApkSigningTest', JavaCompile) {
+    source files('src/main/java/com/hcode91/pocketrelic/ApkSigning.java',
+                 rootProject.file('tests/ApkSigningTest.java'))
+    classpath = configurations.signingHostTests
+    destinationDirectory = signingTestClasses
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+}
+tasks.register('testApkSigning', JavaExec) {
+    dependsOn compileSigningTests
+    classpath = files(signingTestClasses) + configurations.signingHostTests
+    mainClass = 'com.hcode91.pocketrelic.ApkSigningTest'
+    doFirst {
+        if (!project.hasProperty('signingTestApk')) throw new GradleException('Supply -PsigningTestApk=any.apk')
+        // JavaExec runs in app/, so a relative path (CI passes app/build/outputs/...) is taken from
+        // the root project, where it was written; an absolute path is kept as it is.
+        args rootProject.file(project.property('signingTestApk')).path, file('src/main/assets/games.p12').path
+    }
+}
+
+// Windows Phone edition: PocketRelic's library plus every runtime dependency (.aar/.jar), in one
+// folder for winphone/prepare-wpr.py to hand to the .NET build.
+if (asLibrary) {
+    tasks.register('collectWinPhoneLibraries', Copy) {
+        dependsOn 'assembleRelease'
+        from(layout.buildDirectory.file('outputs/aar/app-release.aar')) { rename { 'pocketouya.aar' } }
+        from(configurations.named('releaseRuntimeClasspath'))
+        into rootProject.layout.buildDirectory.dir('winphone-libs')
+        // Empty placeholder artifact Guava uses to avoid a conflict; nothing to ship.
+        exclude '**/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar'
+        // androidx.annotation already comes from WPR's NuGet packages (Xamarin.AndroidX.Annotation.Jvm);
+        // a second copy makes D8 fail with "Type androidx.annotation.AnimRes is defined multiple times".
+        exclude '**/annotation-1.*.jar'
+        // Compile-time annotation jars pulled in by Guava. They are not needed at run time (ART skips
+        // annotations whose classes are missing) and the .NET side may already ship some of them.
+        exclude '**/error_prone_annotations-*.jar', '**/j2objc-annotations-*.jar',
+                '**/checker-qual-*.jar', '**/jsr305-*.jar'
+        doLast {
+            // WPR's NuGet packages bring Xamarin.Google.Guava.ListenableFuture, which holds the same
+            // single interface Guava ships (com.google.common.util.concurrent.ListenableFuture), so
+            // D8 sees it twice. Keep the NuGet copy and strip ours out of the Guava jar.
+            destinationDir.listFiles().findAll { it.name ==~ /guava-.*\.jar/ }.each { jar ->
+                def stripped = new File(temporaryDir, jar.name)
+                stripped.delete()
+                ant.zip(destfile: stripped) {
+                    zipfileset(src: jar) { exclude(name: 'com/google/common/util/concurrent/ListenableFuture.class') }
+                }
+                ant.move(file: stripped, tofile: jar, overwrite: true)
+                println "Removed ListenableFuture from ${jar.name}"
+            }
+            println "Windows Phone edition libraries: " + destinationDir.list().sort().join(', ')
+        }
+    }
+}
