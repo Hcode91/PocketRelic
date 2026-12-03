@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     static final String ACTION_REFRESH = "com.hcode91.pocketrelic.REFRESH";
     static final String ACTION_IMPORT_STORE = "com.hcode91.pocketrelic.IMPORT_STORE_APK";
     /**
-     * The request another app (BacklogQuest's home-screen tiles) sends to start a game straight away.
+     * The request another app (a launcher's home-screen tile) sends to start a game straight away.
      * Extra "game_id": the game's package name, its "wp:" id, or its name as the library shows it.
      */
     public static final String ACTION_LAUNCH_GAME = "com.hcode91.pocket.LAUNCH_GAME";

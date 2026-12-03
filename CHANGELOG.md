@@ -37,8 +37,4 @@ The first public release of PocketRelic (previously called PocketMicro, and befo
 - WP7 games with their own native code: an audio freeze on start and saves never being kept are
   fixed (found with Amazing Alex).
 
-**Launching from other apps**
-- Home-screen tiles and launchers such as BacklogQuest can start a game directly
-  (`com.hcode91.pocket.LAUNCH_GAME`).
-
 No games are included. PocketRelic never unlocks paid content.
