@@ -96,7 +96,8 @@ editions. Games not listed may work too; they just haven't been tested yet.
 - If the original, unconverted game is installed, uninstall it first: the signatures differ.
   Back up any saves before uninstalling.
 - [Shizuku](https://shizuku.rikka.app/) is optional. It enables the virtual controller, game
-  installs without prompts and on-phone log capture.
+  installs without prompts and live log capture. Saving a game's log for a problem report does
+  not need it.
 
 ## Controls
 
@@ -124,8 +125,10 @@ More: [touch controls](docs/touch-controls.md).
   that crash on modern Android, matched by exact library fingerprints rather than game names.
   See [native runtime repair](docs/native-runtime-repair.md) and
   [shared compatibility rules](docs/shared-compatibility-rules.md).
-- **Logs:** a global game log with full export, and crash capture through Shizuku or from a
-  bug-report file. Nothing is uploaded. See [global log](docs/global-game-log.md) and
+- **Logs:** every converted game keeps its own log, which **Save game log** (long-press the game)
+  saves with no Shizuku: its last three runs, how Android says it ended (with the crash trace for a
+  native crash or a freeze) and what is still in Android's log buffer. Also a global game log with
+  full export, and live crash capture through Shizuku or from a bug-report file. Nothing is uploaded. See [global log](docs/global-game-log.md) and
   [crash capture](docs/crash-capture.md).
 - **OBB data files:** some games (Gameloft's, for example) keep their data in a separate `.obb`
   file. Long-press the game and choose **Add OBB data file (Shizuku)** to copy it into
@@ -140,6 +143,13 @@ More: [touch controls](docs/touch-controls.md).
   works best). Games are added under MANAGE and play from the same library, with their own log
   export. See [Windows Phone edition](winphone/README.md).
 - **GameMaker engine (beta):** a built-in translated engine for some GameMaker games.
+
+## Reporting a problem
+
+Long-press the game and choose **Report a problem**: it opens the issue form on GitHub with the
+game, phone and PocketRelic version filled in. Attach the game's log (**Save game log**, or for
+Windows Phone games **Export Windows Phone logs** after **Play with logging**). You can also open
+an issue directly on the [Issues](https://github.com/Hcode91/PocketRelic/issues) page.
 
 ## Releases
 

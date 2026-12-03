@@ -1,0 +1,61 @@
+name: Problem with a game or the app
+description: A game won't install, start or play properly, or PocketRelic itself misbehaves.
+labels: [problem]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please attach the log: it usually shows what went wrong.
+
+        - **OUYA game:** long-press the game in PocketRelic → **Save game log**. No Shizuku needed.
+          (Games added before PocketRelic 0.2.1 need removing and adding again before they keep a log.)
+        - **Windows Phone game:** long-press the game → **Play with logging**, reproduce the problem,
+          then long-press it again → **Export Windows Phone logs**.
+
+        Please don't attach or link game files (.apk, .xap, .obb).
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      description: Its name, and its package name if you know it.
+      placeholder: Maldita Castilla (com.locomalito.maldita)
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Which PocketRelic
+      options:
+        - OUYA (PocketRelic-x.y.z.apk)
+        - Windows Phone edition (PocketRelic-WindowsPhone-x.y.z.apk)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: PocketRelic version
+      description: Shown in Android's app info, or in the file name of the APK you installed.
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Samsung Galaxy S23, Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead (crash, black screen, no sound, controls not working...).
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Drag the saved log file here, or tap to attach it.
+    validations:
+      required: false

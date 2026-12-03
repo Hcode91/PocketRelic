@@ -21,6 +21,8 @@ public final class GameCompatibilityPatcher {
     public static final class Result {
         public final Map<String,byte[]> dex = new LinkedHashMap<>();
         public boolean touchEnabled;
+        /** The game's DEX holds reserved instructions (packed or protected): nothing may be added to it. */
+        public boolean protectedDex;
         public String report;
         public boolean needsBridge(){return touchEnabled;}
     }
@@ -125,7 +127,7 @@ public final class GameCompatibilityPatcher {
             for(ClassDef cls:classes.values())for(Method m:cls.getMethods())if(m.getImplementation()!=null)
                 for(Instruction instruction:m.getImplementation().getInstructions())
                     if(instruction instanceof org.jf.dexlib2.iface.instruction.formats.UnknownInstruction){
-                        Result unsupported=new Result();
+                        Result unsupported=new Result();unsupported.protectedDex=true;
                         unsupported.report="Conversion compatibility report\n\nTouch changes skipped: the original DEX contains unknown or reserved instructions ("+cls.getType()+" "+m.getName()+"). This may be legacy runtime protection or malformed bytecode. Rewriting it cannot be treated as ordinary DEX conversion. All original DEX bytes were preserved; no compatibility helper was added.\n\nNormal manifest/signing conversion does not repair this runtime or guarantee the game can launch on modern Android. A compatible original build or a separate runtime investigation is required.";
                         return unsupported;
                     }

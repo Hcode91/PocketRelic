@@ -247,8 +247,9 @@ def compileHostTests = tasks.register('compileHostTests', JavaCompile) {
             'src/main/java/com/hcode91/pocketrelic/ApkRebuilder.java',
             'src/main/java/com/hcode91/pocketrelic/ConversionRecord.java',
             'src/main/java/com/hcode91/pocketrelic/ManifestPatcher.java',
+            'src/main/java/com/hcode91/pocketrelic/GameLogProviderRule.java',
             'src/main/java/com/hcode91/pocketrelic/TombstoneText.java')
-    source rootProject.fileTree('game-bridge/src') { include '**/*.java'; exclude '**/TouchControls.java'; exclude '**/CheatMenu.java'; exclude '**/AndroidPadSink.java'; exclude '**/AirPadSink.java'; exclude '**/VirtualDeviceSink.java' }
+    source rootProject.fileTree('game-bridge/src') { include '**/*.java'; exclude '**/TouchControls.java'; exclude '**/CheatMenu.java'; exclude '**/AndroidPadSink.java'; exclude '**/AirPadSink.java'; exclude '**/VirtualDeviceSink.java'; exclude '**/GameLog.java' }
     source rootProject.fileTree('tests/bridge-stubs') { include '**/*.java' }
     source rootProject.files(
             'tests/PlatformCrashRulesTest.java',

@@ -138,7 +138,7 @@ public final class ApkRebuilder {
                 }
             }
             String nativeWarnings=NativeStartupChecks.inspect(zip,replacements);
-            boolean appendBridge=false,touchHooked=false;int nextDex=2;
+            boolean appendBridge=false,touchHooked=false,protectedDex=false;int nextDex=2;
             if(touch||lowAddress){
                 if(bridge==null||bridge.length==0)throw new IOException("Converter compatibility bridge is missing");
                 java.util.Map<String,byte[]> input=new java.util.LinkedHashMap<>();long total=0;
@@ -156,7 +156,7 @@ public final class ApkRebuilder {
                 if(!input.containsKey("classes.dex"))throw new IOException("Missing primary DEX; compatibility cannot be inspected");
                 if(touch){
                     GameCompatibilityPatcher.Result plan=GameCompatibilityPatcher.patch(input,result.launcherActivities,touch);
-                    replacements.putAll(plan.dex);input.putAll(plan.dex);appendBridge=plan.needsBridge();touchHooked=plan.touchEnabled;result.compatibilityReport+=(result.compatibilityReport.isEmpty()?"":"\n\n")+plan.report;
+                    replacements.putAll(plan.dex);input.putAll(plan.dex);appendBridge=plan.needsBridge();touchHooked=plan.touchEnabled;protectedDex=plan.protectedDex;result.compatibilityReport+=(result.compatibilityReport.isEmpty()?"":"\n\n")+plan.report;
                 }
                 java.util.List<String> names=new java.util.ArrayList<>();for(ZipEntry e:java.util.Collections.list(zip.entries()))names.add(e.getName());
                 if(runtimeRepair){
@@ -169,6 +169,14 @@ public final class ApkRebuilder {
                     replacements.putAll(low.replacements);appendBridge|=low.needsBridge;
                     result.compatibilityReport+=(result.compatibilityReport.isEmpty()?"":"\n\n")+low.line();
                 }
+            }
+            // Every game installed through PocketRelic keeps its own log, so a problem can be
+            // reported without Shizuku (GameLog in the bridge). Not for packed/protected DEX.
+            if(touch&&bridge!=null&&bridge.length>0&&!protectedDex){
+                GameLogProviderRule.Result log=GameLogProviderRule.apply(result.manifest,result.packageName);
+                if(log.added){result.manifest=log.manifest;appendBridge=true;}
+                String line=(log.added?CompatibilityEvidence.Status.VERIFIED:CompatibilityEvidence.Status.UNKNOWN)+" "+GameLogProviderRule.ID+": "+log.reason;
+                wideLine=(wideLine==null?"":wideLine+"\n")+line;
             }
             boolean cheatMenu=cheats!=null&&touchHooked;
             if(cheats!=null)wideLine=(wideLine==null?"":wideLine+"\n")+(cheatMenu?"Cheat menu: added (Cheats button at the top right of the touch controls).":"Cheat menu: not added, because the touch controls couldn't be attached to this game.");

@@ -3,6 +3,17 @@
 Each release's section becomes its notes on the releases page. Add the next version's section
 here before tagging it (see *Releases* in the README).
 
+## 0.2.1
+
+**Reporting problems**
+- Every OUYA game PocketRelic converts now keeps its own log, with no Shizuku needed. Long-press the
+  game and choose **Save game log**: it holds the game's last three runs, how Android says the game
+  ended (with the crash trace for a native crash or a freeze) and what is still in Android's log
+  buffer. Only PocketRelic can read it. Games added before this version need removing and adding
+  again from their original `.apk` to get it.
+- **Report a problem** in a game's long-press menu opens the issue form on GitHub with the game,
+  phone and PocketRelic version filled in.
+
 ## 0.2.0
 
 The first public release of PocketRelic (previously called PocketMicro, and before that PocketOuya).
