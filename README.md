@@ -144,7 +144,8 @@ More: [touch controls](docs/touch-controls.md).
 ## Releases
 
 Add a section for the new version to [CHANGELOG.md](CHANGELOG.md) (a heading like `## 0.2.0`),
-then push a tag such as `v0.2.0`. CI builds both APKs with that version, signs them with the
+then either push a tag such as `v0.2.0`, or open Actions → *Android APK* → *Run workflow* and
+enter the version (`0.2.0`), which also works from the GitHub app on a phone. CI builds both APKs with that version, signs them with the
 release key (it refuses to publish without it) and creates the release, with that changelog
 section as its notes.
 

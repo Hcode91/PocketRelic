@@ -6,13 +6,21 @@ on:
     # A version tag (v0.2.0) builds a public release: see the release job at the end.
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Publish a release with this version (for example 0.2.0). Leave empty for an ordinary build.'
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
 env:
-  # The version a build carries: the tag's for a release (v0.2.0 -> 0.2.0), else 0.1.<run>.
-  APP_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('0.1.{0}', github.run_number) }}
+  # A release is a pushed version tag (v0.2.0) or a manual run given a version; the release job
+  # then creates the tag itself. RELEASE_TAG is empty for an ordinary build.
+  RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (inputs.release && format('v{0}', inputs.release)) || '' }}
+  # The version a build carries: the release's (v0.2.0 -> 0.2.0), else 0.1.<run>.
+  APP_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (inputs.release && inputs.release) || format('0.1.{0}', github.run_number) }}
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -53,7 +61,7 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
             echo "POCKETRELIC_KEYSTORE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
             echo "Signing with the release key"
-          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          elif [ -n "$RELEASE_TAG" ]; then
             echo "::error::A release must be signed with the release key, and POCKETRELIC_KEYSTORE_B64 is not set"
             exit 1
           else
@@ -140,7 +148,7 @@ jobs:
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
             { echo "SIGN_STORE=$RUNNER_TEMP/release.p12"; echo "SIGN_ALIAS=pocketrelic"; echo "SIGN_PASS=$KEYSTORE_PASSWORD"; } >> "$GITHUB_ENV"
-          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          elif [ -n "$RELEASE_TAG" ]; then
             echo "::error::A release must be signed with the release key, and the signing secrets are not set"
             exit 1
           else
@@ -175,10 +183,10 @@ jobs:
           name: PocketRelic-WindowsPhone-apk
           path: out/*.apk
 
-  # A version tag (v0.2.0) publishes both APKs as a real release, with that version's section of
+  # A release (a version tag, or a manual run given a version) publishes both APKs as a real release, with that version's section of
   # CHANGELOG.md as its notes. The "latest" pre-release from main is untouched.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release
     needs: [apk, winphone]
     runs-on: ubuntu-latest
     steps:
@@ -189,7 +197,7 @@ jobs:
           merge-multiple: true
       - name: Release notes from CHANGELOG.md
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           awk -v v="$version" '
             /^## / { if (found) exit; if ($2 == v || $2 == "v" v || index($0, "[" v "]")) { found = 1; next } }
             found { print }
@@ -200,12 +208,14 @@ jobs:
           fi
           {
             echo
-            echo "Two APKs: **PocketRelic-$version.apk** plays OUYA games; **PocketRelic-WindowsPhone-$version.apk** is the same app with Windows Phone support added and installs over it. No games are included: use only games you are entitled to play. Known working games: [docs/compatibility.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/compatibility.md)."
+            echo "Two APKs: **PocketRelic-$version.apk** plays OUYA games; **PocketRelic-WindowsPhone-$version.apk** is the same app with Windows Phone support added and installs over it. No games are included: use only games you are entitled to play. Known working games: [docs/compatibility.md](https://github.com/${GITHUB_REPOSITORY}/blob/${RELEASE_TAG}/docs/compatibility.md)."
           } >> notes.md
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la out
-          gh release create "$GITHUB_REF_NAME" out/*.apk \
-            --title "PocketRelic ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+          # A pushed tag already exists; a manual run creates it on the commit that was built.
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then where=--verify-tag; else where="--target=$GITHUB_SHA"; fi
+          gh release create "$RELEASE_TAG" out/*.apk \
+            --title "PocketRelic ${RELEASE_TAG#v}" --notes-file notes.md "$where"
