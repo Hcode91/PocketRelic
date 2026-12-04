@@ -11,6 +11,10 @@ import org.jf.dexlib2.immutable.instruction.*;
 import org.jf.dexlib2.immutable.reference.*;
 import static com.hcode91.pocketrelic.PlatformCrashRulesTest.*;
 
+/**
+ * Host tests for legacy service start, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class LegacyServiceStartTest {
  static final String COMPONENT="Landroid/content/ComponentName;";
  static Method startMethod(String owner,boolean range,String near){

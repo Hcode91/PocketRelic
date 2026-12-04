@@ -1,5 +1,9 @@
 package com.hcode91.pocketrelic;
 import java.io.*;import java.nio.*;import java.util.*;
+/**
+ * Host tests for ArmLiteralPicRepair, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class ArmLiteralPicRepairTest {
  static void check(boolean value){if(!value)throw new AssertionError("ARM literal PIC/unwind regression");}
  static byte[] fixture(boolean symbolic,boolean unwind){

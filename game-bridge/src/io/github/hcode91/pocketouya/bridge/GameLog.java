@@ -74,6 +74,7 @@ public final class GameLog extends ContentProvider {
         }
     }
 
+    /** Only PocketRelic (and its known readers) may read the log. */
     private boolean allowed() {
         try {
             String[] callers = getContext().getPackageManager().getPackagesForUid(Binder.getCallingUid());
@@ -83,6 +84,10 @@ public final class GameLog extends ContentProvider {
         return false;
     }
 
+    /**
+     * Writes the log: the game's version, recent exits and their reasons, then the end of the log
+     * file.
+     */
     private void write(Writer out) throws IOException {
         String pkg = getContext().getPackageName(), version = "?";
         try {
@@ -136,6 +141,7 @@ public final class GameLog extends ContentProvider {
         }
     }
 
+    /** Android's exit reason codes as words. */
     private static String reason(int r) {
         switch (r) {
             case 4: return "Java crash";
@@ -158,6 +164,7 @@ public final class GameLog extends ContentProvider {
         }
     }
 
+    /** Copies the end of a file. */
     private static void tail(File file, Writer out) throws IOException {
         if (!file.isFile()) return;
         try (RandomAccessFile in = new RandomAccessFile(file, "r")) {

@@ -1,5 +1,9 @@
 package com.hcode91.pocketrelic;
 import java.io.*;
+/**
+ * Host tests for CrashLogFilter, run on a computer with no phone
+ * (scripts/test-compatibility.sh). Each test builds a small example input and checks the result.
+ */
 public final class CrashLogFilterTest {
  static final String PKG="com.example.game";
  static String line(int pid,String tag,String msg){return "11-01 12:00:00.123 "+pid+" "+pid+" E "+tag+": "+msg+"\n";}

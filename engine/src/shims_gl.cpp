@@ -1,3 +1,5 @@
+// OpenGL ES 2 for guest code (see shims_gl.h): the hand-written GL shims, and a warning for
+// OpenGL ES 1 calls, which are not supported. The plain ones are in shims_gl_generated.cpp.
 #include "shims_gl.h"
 
 #include <GLES2/gl2.h>

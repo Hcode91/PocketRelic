@@ -5,6 +5,10 @@ import java.nio.file.*;
 import java.security.*;
 import java.util.*;
 
+/**
+ * Host tests for GameSupportExport, run on a computer with no phone
+ * (scripts/test-compatibility.sh). Each test builds a small example input and checks the result.
+ */
 public final class GameSupportExportTest {
     static void check(boolean b){if(!b)throw new AssertionError("Support export regression");}
     static Map<String,byte[]> run(Path source,int size,int limit)throws Exception {

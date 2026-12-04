@@ -3,6 +3,10 @@ package com.hcode91.pocketrelic;
 import java.nio.*;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Host tests for UhidGamepad, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class UhidGamepadTest {
     static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
     static ByteBuffer le(byte[] b) { return ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN); }

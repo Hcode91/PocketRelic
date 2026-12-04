@@ -4,6 +4,10 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.zip.*;
 
+/**
+ * Host tests for UnityEmbeddedRuntimePromotion, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class UnityEmbeddedRuntimePromotionTest {
     static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
     static byte[] lib(String soname) { return StubLibraryWriter.write(soname, List.of("f"), Map.of()); }

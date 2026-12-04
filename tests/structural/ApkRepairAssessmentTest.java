@@ -1,5 +1,9 @@
 package com.hcode91.pocketrelic;
 import java.nio.file.*;import java.util.*;import java.util.zip.*;
+/**
+ * Host tests for ApkRepairAssessment, run on a computer with no phone
+ * (./gradlew :app:testStructuralDetector). Each test builds a small example input and checks the result.
+ */
 public final class ApkRepairAssessmentTest {
  static void check(boolean b){if(!b)throw new AssertionError("APK assessment regression");}
  static byte[] dex()throws Exception{return GeneralCompatibilityTest.dex(GeneralCompatibilityTest.cls("Lexample/Game;","Ljava/lang/Object;",List.of()));}

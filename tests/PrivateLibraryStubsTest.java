@@ -6,6 +6,10 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
+/**
+ * Host tests for PrivateLibraryStubs, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class PrivateLibraryStubsTest {
     static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
 

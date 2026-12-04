@@ -1,5 +1,9 @@
 package com.hcode91.pocketrelic;
 import java.io.*;import java.nio.*;import java.nio.file.*;import java.util.*;import java.util.zip.*;
+/**
+ * Host tests for NativeRuntimeRepair, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class NativeRuntimeRepairTest {
  static void check(boolean value){if(!value)throw new AssertionError("PIC runtime repair regression");}
  static byte[] fixture(boolean thunk){

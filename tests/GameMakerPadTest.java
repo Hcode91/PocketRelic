@@ -10,6 +10,10 @@ import org.jf.dexlib2.iface.reference.*;
 import org.jf.dexlib2.immutable.*;
 import org.jf.dexlib2.immutable.instruction.*;
 
+/**
+ * Host tests for GameMakerPad, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class GameMakerPadTest {
     /** Stand-in for UE3JavaApp's native joystick callbacks. */
     public static class Ue3Base { final List<String> calls = new ArrayList<>();

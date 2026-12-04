@@ -1,3 +1,5 @@
+// PocketRelic low-address helper: the planning interface shared by pocketouya_lowaddr.c and its
+// host test (see the .c file for what it does and why).
 #ifndef POCKETOUYA_LOWADDR_H
 #define POCKETOUYA_LOWADDR_H
 #include <stdint.h>

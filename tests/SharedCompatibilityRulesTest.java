@@ -4,6 +4,10 @@ import java.nio.*;import java.nio.file.*;import java.util.*;import java.util.zip
 import org.jf.dexlib2.*;import org.jf.dexlib2.dexbacked.DexBackedDexFile;import org.jf.dexlib2.iface.*;import org.jf.dexlib2.iface.instruction.*;
 import org.jf.dexlib2.immutable.*;import org.jf.dexlib2.immutable.instruction.*;import org.jf.dexlib2.immutable.reference.*;
 
+/**
+ * Host tests for shared compatibility rules, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class SharedCompatibilityRulesTest {
  static void check(boolean b,String why){if(!b)throw new AssertionError(why);}
  static byte[] elf(int layout){

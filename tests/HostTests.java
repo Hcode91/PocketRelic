@@ -1,3 +1,7 @@
+/**
+ * Runs every host test in turn (./gradlew :app:testHost): compatibility rules, patchers and input
+ * code checked on a computer, with no phone. Add a new test's main() here.
+ */
 public final class HostTests {
     public static void main(String[] args) throws Exception {
         com.hcode91.pocketrelic.GeneralCompatibilityTest.main(new String[0]);

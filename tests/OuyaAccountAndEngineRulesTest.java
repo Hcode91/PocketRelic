@@ -10,6 +10,10 @@ import org.jf.dexlib2.immutable.*;
 import org.jf.dexlib2.immutable.instruction.*;
 import org.jf.dexlib2.immutable.reference.*;
 
+/**
+ * Host tests for ouya account and engine rules, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class OuyaAccountAndEngineRulesTest {
     static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
 

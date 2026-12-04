@@ -44,10 +44,15 @@ public final class LaunchLogService extends Service {
         }catch(Exception error){note(next,error);fallback(next,startId);}
         return START_NOT_STICKY;
     }
+    /**
+     * Without Shizuku: PocketRelic's own processes are read directly; for another game, a note says
+     * its output is unavailable.
+     */
     private void fallback(Session session,int startId){
         if(session.target.equals(getPackageName())){local=true;remote=new GameLogReader(this);LaunchLogging.append(this,session.game,"Log source","Shizuku unavailable; capturing PocketRelic's own engine output. Native system tombstones may only be available after returning.");startReader();}
         else{LaunchLogging.append(this,session.game,"Game output unavailable","Shizuku is not running or access is not granted. This launch is recorded, but Android prevents reading this other app's runtime/crash logs. Enable Shizuku access from the global log screen for future launches.");end(startId);}
     }
+    /** Sends a command to the log reader and returns its reply. */
     private Parcel call(IBinder binder,int code,Session start)throws RemoteException{
         if(binder==null)throw new RemoteException("Log reader disconnected");Parcel data=Parcel.obtain(),reply=Parcel.obtain();
         try{data.writeInterfaceToken(GameLogReader.DESCRIPTOR);if(start!=null){data.writeString(start.target);data.writeLong(start.since);}if(!binder.transact(code,data,reply,0))throw new RemoteException("Unsupported reader operation");reply.readException();return reply;}
@@ -57,6 +62,7 @@ public final class LaunchLogService extends Service {
         worker.execute(()->{try{Parcel result=call(s.binder,GameLogReader.START,s);result.recycle();LaunchLogging.append(this,s.game,"Capture started",s.localCapture?"Source: this app's Android runtime logs.":"Source: game UID main/system logs and package-filtered crash buffer via Shizuku.");ui.post(()->{if(current==s){ui.removeCallbacks(poll);ui.post(poll);if(s.finishRequested){LaunchLogging.append(this,s.game,"Startup log recovery","The game returned before capture connected; reading buffered startup output before stopping.");ui.postDelayed(()->{if(current==s)finalizeSession(s.startId);},750);}}});}catch(Exception error){note(s,error);ui.post(()->{if(current==s)finalizeSession(s.startId);});}});
     }
     private final Runnable poll=new Runnable(){public void run(){if(current==null||destroyed)return;if(!busy){busy=true;Session s=current;worker.execute(()->{try{if(s==current)drain(s);}catch(Exception error){note(s,error);ui.post(()->{if(current==s)finalizeSession(s.startId);});}finally{ui.post(()->busy=false);}});}ui.postDelayed(this,250);}};
+    /** Collects new log lines from the reader and appends them to the game's launch log. */
     private void drain(Session s)throws RemoteException{
         Parcel result=call(s.binder,GameLogReader.READ,null);String normal,crash,status;boolean active;
         try{active=result.readInt()!=0;normal=result.readString();crash=result.readString();status=result.readString();}finally{result.recycle();}
@@ -100,12 +106,17 @@ public final class LaunchLogService extends Service {
     private static String reasonName(int reason){
         switch(reason){case ApplicationExitInfo.REASON_CRASH_NATIVE:return "native crash";case ApplicationExitInfo.REASON_CRASH:return "Java crash";case ApplicationExitInfo.REASON_ANR:return "not responding (ANR)";default:return "code "+reason;}
     }
+    /** Reads a stream with a size limit. */
     private static byte[] readCapped(InputStream in,long max)throws java.io.IOException{
         java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[65536];long left=max;
         for(int n;left>0&&(n=in.read(buffer,0,(int)Math.min(buffer.length,left)))!=-1;){out.write(buffer,0,n);left-=n;}
         return out.toByteArray();
     }
     private void note(Session s,Exception error){if(s!=null)LaunchLogging.append(this,s.game,"Capture error",error.toString());}
+    /**
+     * The game has ended: collects the last lines, waiting a moment if the reader has not connected
+     * yet.
+     */
     private void end(int startId){
         Session s=current;
         // A very fast crash can return before Shizuku binds. Keep the service
@@ -119,6 +130,7 @@ public final class LaunchLogService extends Service {
         if(s!=null&&s.finishRequested)return;
         finalizeSession(startId);
     }
+    /** Collects the last lines, stops the reader and ends the service. */
     private void finalizeSession(int startId){
         Session ended=current;current=null;ui.removeCallbacks(poll);
         worker.execute(()->{if(ended!=null&&ended.binder!=null)try{drain(ended);Parcel reply=call(ended.binder,GameLogReader.STOP,null);reply.recycle();drain(ended);}catch(Exception error){note(ended,error);}

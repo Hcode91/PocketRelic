@@ -12,6 +12,10 @@ import org.jf.dexlib2.immutable.*;
 import org.jf.dexlib2.immutable.instruction.*;
 import org.jf.dexlib2.immutable.reference.*;
 
+/**
+ * Host tests for air loader diagnostics, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class AirLoaderDiagnosticsTest {
     static final String TYPE="Lcom/adobe/air/AndroidActivityWrapper;",ERROR="Ljava/lang/UnsatisfiedLinkError;";
     static void check(boolean yes,String reason){if(!yes)throw new AssertionError(reason);}

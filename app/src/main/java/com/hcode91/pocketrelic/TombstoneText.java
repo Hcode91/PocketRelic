@@ -53,6 +53,10 @@ final class TombstoneText {
         try{return decode(data);}catch(RuntimeException error){return null;}
     }
 
+    /**
+     * Reads the whole tombstone record and writes it out as text: the header (build, process,
+     * signal, abort message), then each thread, then the memory map.
+     */
     private static String decode(byte[] data){
         Reader r=new Reader(data,0,data.length);
         int arch=0,pid=0,tid=0,uid=0,uptime=-1;String fingerprint="",revision="",timestamp="",abort="";
@@ -114,6 +118,7 @@ final class TombstoneText {
         return out.toString();
     }
 
+    /** Reads one thread's entry: its id, name, registers and backtrace. */
     private static Thread thread(Reader r){
         Thread t=new Thread();
         while(r.next()){
@@ -129,6 +134,7 @@ final class TombstoneText {
         }
         return t;
     }
+    /** Reads one memory-map entry: its address range, permissions and file. */
     private static Mapping mapping(Reader r){
         Mapping m=new Mapping();
         while(r.next()){
@@ -142,6 +148,10 @@ final class TombstoneText {
         return m;
     }
 
+    /**
+     * Writes one thread: its registers, its backtrace and, for the crashing thread, the memory near
+     * each register.
+     */
     private static void thread(StringBuilder out,Thread t,boolean wide,boolean crashing){
         if(!t.regs.isEmpty()){
             int perLine=wide?4:4;
@@ -169,6 +179,10 @@ final class TombstoneText {
         }
     }
 
+    /**
+     * Writes memory as a classic hex dump: 16 bytes a line, as words with the bytes as text beside
+     * them.
+     */
     static void hexdump(StringBuilder out,long begin,byte[] memory,boolean wide){
         int word=wide?8:4;
         for(int line=0;line<memory.length;line+=16){

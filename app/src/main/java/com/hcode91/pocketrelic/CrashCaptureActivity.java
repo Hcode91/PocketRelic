@@ -58,6 +58,10 @@ public final class CrashCaptureActivity extends Activity {
     private void row(LinearLayout root,String[] names,Runnable[] actions){LinearLayout row=new LinearLayout(this);for(int i=0;i<names.length;i++){Button b=new Button(this);b.setText(names[i]);b.setTextSize(11);final Runnable action=actions[i];b.setOnClickListener(v->action.run());row.addView(b,new LinearLayout.LayoutParams(0,-2,1));}root.addView(row);}
     private void message(String text){ui.post(()->{if(!isDestroyed())status.setText(text);});}
     private void showReport(String text){report=text;ui.post(()->{if(!isDestroyed())output.setText(text);});}
+    /**
+     * Asks for Shizuku access (or explains how to start Shizuku) and connects to the capture
+     * service.
+     */
     private void access(){
         try{
             if(!Shizuku.pingBinder()){message("Install/start Shizuku using wireless debugging, then return here. The Setup guide explains phone-only setup.");return;}
@@ -65,16 +69,19 @@ public final class CrashCaptureActivity extends Activity {
             if(Shizuku.checkSelfPermission()==PackageManager.PERMISSION_GRANTED)bind();else Shizuku.requestPermission(ACCESS);
         }catch(RuntimeException error){message("Shizuku unavailable: "+error.getMessage());}
     }
+    /** Binds the capture service, which runs through Shizuku with permission to read the system log. */
     private void bind(){
         try{if(bound||!Shizuku.pingBinder()||Shizuku.getVersion()<13||Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED)return;bound=true;Shizuku.bindUserService(args,connection);}
         catch(RuntimeException error){bound=false;message("Cannot connect to capture service: "+error.getMessage());}
     }
+    /** Sends a command to the capture service and returns its reply. */
     private Parcel call(int code,String argument)throws RemoteException{
         IBinder binder=remote;if(binder==null)throw new RemoteException("Shizuku capture service is not connected");
         Parcel data=Parcel.obtain(),reply=Parcel.obtain();
         try{data.writeInterfaceToken(CrashLogService.DESCRIPTOR);if(argument!=null)data.writeString(argument);if(!binder.transact(code,data,reply,0))throw new RemoteException("Unsupported capture operation");reply.readException();return reply;}
         catch(RuntimeException|RemoteException error){reply.recycle();throw error;}finally{data.recycle();}
     }
+    /** Starts capturing the system log, then launches the game. */
     private void startCapture(){
         if(exporting){message("Wait for the support export to finish.");return;}
         if(remote==null){pendingLaunch=true;access();return;}
@@ -91,6 +98,7 @@ public final class CrashCaptureActivity extends Activity {
             });}catch(Exception error){showReport("Capture could not start: "+error+"\nNo crash has been verified for this attempt.");message("Capture could not start: "+error.getMessage());}
         },"start-crash-capture").start();
     }
+    /** Reads what has been captured so far (and with stop, ends the capture) and shows it. */
     private void snapshot(boolean stop){
         if(!captureStarted){message("Start a capture for this game first.");return;}
         if(remote==null){message("No connected capture service. Import a bug report or connect Shizuku.");return;}
@@ -99,15 +107,18 @@ public final class CrashCaptureActivity extends Activity {
         }catch(Exception error){message("Cannot read capture: "+error.getMessage());}},"read-crash-capture").start();
     }
     private String gameName(){try{return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg,0)).toString();}catch(PackageManager.NameNotFoundException e){return pkg;}}
+    /** Fetches the captured log text from the service. */
     private String capturedReport(boolean stop)throws RemoteException {
         if(stop){Parcel stopped=call(CrashLogService.STOP,null);stopped.recycle();}
         Parcel result=call(CrashLogService.READ,null);
         try{result.readInt();String text=result.readString();if(text==null||!text.startsWith("Crash capture for "+pkg+"\n"))throw new RemoteException("Capture does not belong to this game; capture again");return text;}finally{result.recycle();}
     }
+    /** Asks where to save the support bundle. */
     private void exportSupport(){
         if(exporting)return;
         startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),EXPORT);
     }
+    /** Saves the log and the game's installed APKs to the chosen folder, on a background thread. */
     private void exportSupport(Uri tree){
         if(exporting)return;exporting=true;message("Exporting log and installed APKs…");
         final String currentReport=report,title=gameName();

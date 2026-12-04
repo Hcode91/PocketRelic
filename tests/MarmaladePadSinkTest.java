@@ -1,6 +1,10 @@
 import io.github.hcode91.pocketouya.bridge.*;
 import com.ideaworks3d.marmalade.LoaderActivity;
 import android.view.KeyEvent;
+/**
+ * Host tests for MarmaladePadSink, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class MarmaladePadSinkTest {
  public static final class Custom extends LoaderActivity {int overrides;@Override public boolean onKeyDown(int key,KeyEvent event){overrides++;return super.onKeyDown(key,event);}}
  public static final class Unready extends LoaderActivity {@Override public boolean onKeyDown(int key,KeyEvent event){throw new UnsatisfiedLinkError("test-only JNI not initialized");}}

@@ -4,6 +4,10 @@ import java.util.*;import java.nio.*;import java.nio.charset.StandardCharsets;im
 import org.jf.dexlib2.*;import org.jf.dexlib2.builder.*;import org.jf.dexlib2.builder.instruction.*;import org.jf.dexlib2.dexbacked.DexBackedDexFile;
 import org.jf.dexlib2.iface.*;import org.jf.dexlib2.iface.instruction.*;import org.jf.dexlib2.iface.reference.*;import org.jf.dexlib2.immutable.*;import org.jf.dexlib2.immutable.instruction.*;import org.jf.dexlib2.immutable.reference.*;
 
+/**
+ * Host tests for platform crash rules, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class PlatformCrashRulesTest {
  static void check(boolean b,String why){if(!b)throw new AssertionError(why);}
  static final String CTX="Landroid/content/Context;",INTENT="Landroid/content/Intent;",CONN="Landroid/content/ServiceConnection;",CURSOR="Landroid/database/Cursor;",STRING="Ljava/lang/String;",HELPER="pocketouyaBindLegacyService",START_HELPER="pocketouyaStartLegacyService";

@@ -1,5 +1,9 @@
 package com.hcode91.pocketrelic;
 import java.nio.*;import java.nio.file.*;import java.util.*;import java.util.zip.*;
+/**
+ * Host tests for ModernApkDoctor, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class ModernApkDoctorTest {
  static void check(boolean b){if(!b)throw new AssertionError("APK doctor regression");}
  static void apk(Path p,byte[] manifest,Map<String,byte[]> entries)throws Exception{

@@ -3,6 +3,10 @@ import java.util.*;
 import java.nio.file.*;
 import org.json.*;
 import static com.hcode91.pocketrelic.CompatibilityEvidence.Status.*;
+/**
+ * Host tests for ArmFinalizerDetector, run on a computer with no phone
+ * (./gradlew :app:testStructuralDetector). Each test builds a small example input and checks the result.
+ */
 public final class ArmFinalizerDetectorTest {
  static int tp,tn,fp,fn;static JSONArray cases=new JSONArray();
  static void check(boolean b){if(!b)throw new AssertionError("Structural detector regression");}

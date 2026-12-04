@@ -1,3 +1,5 @@
+// PocketRelic engine - one emulated 32-bit ARM CPU on dynarmic (see cpu.h): guest calls,
+// memory callbacks, and svc thunks that run host functions.
 #include "cpu.h"
 
 #include <cstring>

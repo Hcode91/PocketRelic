@@ -1,3 +1,5 @@
+// PocketRelic engine - loads 32-bit ARM Android .so files into guest memory (see
+// elf32_loader.h): maps segments, applies relocations, resolves imports to thunks.
 #include "elf32_loader.h"
 
 #include <cstring>

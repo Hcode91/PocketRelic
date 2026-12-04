@@ -1,3 +1,4 @@
+// Minimal ZIP reader for pulling .so files and assets out of an APK (see apk.h).
 #include "apk.h"
 
 #include <cstring>

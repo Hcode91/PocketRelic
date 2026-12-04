@@ -17,6 +17,10 @@ import org.jf.dexlib2.immutable.reference.ImmutableStringReference;
 import org.jf.dexlib2.writer.pool.DexPool;
 import org.jf.dexlib2.writer.io.MemoryDataStore;
 
+/**
+ * Host tests for general compatibility, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class GeneralCompatibilityTest {
  static final String LAUNCHER="Lorg/example/OtherGame;",SDK="Ltv/ouya/sdk/OuyaUnityActivity;";
  static final String[] MARKERS={"OuyaGameObject","ProductListClearListener","ProductListListener","ProductListCompleteListener","ReceiptListClearListener","ReceiptListListener","ReceiptListCompleteListener","PurchaseSuccessListener","FetchGamerInfoSuccessListener"};

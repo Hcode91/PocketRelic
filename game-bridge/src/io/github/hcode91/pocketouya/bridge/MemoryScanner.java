@@ -145,6 +145,10 @@ public final class MemoryScanner {
         addresses=kept;previous=values;count=n;return n;
     }
 
+    /**
+     * Compares the current memory with the snapshot taken by the last search (for 'unknown value'
+     * searches): keeps each address whose value changed as the comparison asks.
+     */
     private int compareSnapshot(Compare compare,double value,Progress progress)throws IOException{
         long[] found=new long[1024],values=new long[1024];int n=0;
         ByteBuffer now=ByteBuffer.allocate(CHUNK).order(ByteOrder.LITTLE_ENDIAN);
@@ -224,6 +228,10 @@ public final class MemoryScanner {
         return false;
     }
 
+    /**
+     * The game's memory regions worth searching, read from /proc/self/maps: private, readable and
+     * writable, and not device memory.
+     */
     List<Region> regions()throws IOException{
         List<Region> out=new ArrayList<>();
         try(BufferedReader reader=new BufferedReader(new FileReader(maps))){
@@ -268,6 +276,10 @@ public final class MemoryScanner {
     /** Reads memory into a heap buffer; returns how many bytes were readable (0 when none). */
     private interface Reader extends Closeable{int read(ByteBuffer buffer,long at,int length);void close()throws IOException;}
 
+    /**
+     * A reader for the game's memory: through the native helper when the cheat library is loaded,
+     * otherwise /proc/self/mem.
+     */
     private Reader open()throws IOException{
         if(NATIVE)return new Reader(){
             public int read(ByteBuffer buffer,long at,int length){buffer.clear();int n=nativeRead(at,buffer.array(),length);return Math.max(0,n);}
@@ -286,6 +298,7 @@ public final class MemoryScanner {
         };
     }
 
+    /** The raw value of one type at a buffer position, as a long (floats as their bits). */
     static long raw(ByteBuffer b,int i,Type type){
         switch(type){
             case INT8:return b.get(i);
@@ -301,6 +314,10 @@ public final class MemoryScanner {
         return raw;
     }
 
+    /**
+     * Whether a raw value equals the searched one. For decimals a whole number matches the value the
+     * game would show rounded, otherwise a tiny tolerance.
+     */
     static boolean equalsValue(long raw,Type type,double value){
         if(!type.decimal())return raw==(long)value;
         double v=toDouble(raw,type);
@@ -310,6 +327,10 @@ public final class MemoryScanner {
         return Math.abs(v-value)<=tolerance;
     }
 
+    /**
+     * Whether a value meets a comparison against its earlier value: changed, unchanged, increased,
+     * decreased, or increased/decreased by the searched amount.
+     */
     static boolean matches(Compare compare,long now,long before,Type type,double value){
         double a=toDouble(now,type),b=toDouble(before,type);
         if(type.decimal()&&(Double.isNaN(a)||Double.isInfinite(a)))return false;

@@ -1,3 +1,5 @@
+// PocketRelic engine - the fake Java environment (see fake_jni.h): the JNIEnv and JavaVM function
+// tables guest code calls, built in guest memory and answered by host code.
 #include "fake_jni.h"
 
 #include <set>

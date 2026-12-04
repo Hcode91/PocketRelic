@@ -7,6 +7,10 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.*;
 
+/**
+ * Host tests for StoreClient, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class StoreClientTest {
     static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
 

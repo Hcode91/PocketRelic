@@ -1,5 +1,9 @@
 package com.hcode91.pocketrelic;
 import java.nio.file.*;import java.nio.charset.StandardCharsets;import java.util.*;import java.util.zip.*;
+/**
+ * Host tests for ExperimentalUnityRuntimeRepair, run on a computer with no phone
+ * (./gradlew :app:testStructuralDetector). Each test builds a small example input and checks the result.
+ */
 public final class ExperimentalUnityRuntimeRepairTest {
  static void check(boolean b){if(!b)throw new AssertionError("Experimental runtime regression");}
  static byte[] fixture(int shift,String name,boolean clean,boolean thumb){

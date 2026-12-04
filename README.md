@@ -170,6 +170,9 @@ GitHub Actions builds the APK on every push (`.github/workflows/android.yml`). L
 [docs/signing.md](docs/signing.md), and the development history in
 [docs/development-log.md](docs/development-log.md).
 
+New to the code? [DEVELOPING.md](DEVELOPING.md) is a map of the project: the folders, how a
+conversion works, and how to fix a game.
+
 ## Credits
 
 - **[WPR (Windows Phone Runner)](https://github.com/Bubbleshum/WPR)** by MediaExplorer (MIT),

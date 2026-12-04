@@ -1,5 +1,9 @@
 import io.github.hcode91.pocketouya.bridge.OuyaPadSink;
 import tv.ouya.sdk.OuyaUnityActivity;
+/**
+ * Host tests for OuyaPadSink, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class OuyaPadSinkTest {
     public static void main(String[] args)throws Exception{
         OuyaUnityActivity activity=new OuyaUnityActivity();OuyaPadSink sink=new OuyaPadSink(activity);

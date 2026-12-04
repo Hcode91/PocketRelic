@@ -9,6 +9,10 @@ import org.jf.dexlib2.immutable.*;
 import org.jf.dexlib2.immutable.instruction.*;
 import org.jf.dexlib2.immutable.reference.*;
 
+/**
+ * Host tests for JavascriptInterfaceRule, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class JavascriptInterfaceRuleTest {
     static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
     static final String WV = "Lorg/apache/cordova/CordovaWebView;", API = "Lorg/apache/cordova/ExposedJsApi;", BASE = "Lcom/example/BaseBridge;",

@@ -10,6 +10,10 @@ import org.jf.dexlib2.immutable.*;
 import org.jf.dexlib2.immutable.instruction.*;
 import org.jf.dexlib2.immutable.reference.*;
 
+/**
+ * Host tests for ClickteamSurfaceLayoutRule, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class ClickteamSurfaceLayoutRuleTest {
     static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
     static final String SURFACE = ClickteamSurfaceLayoutRule.SURFACE, LP = ClickteamSurfaceLayoutRule.LP, MAIN_LP = ClickteamSurfaceLayoutRule.MAIN_LP, APP = "LApplication/CRunApp;";

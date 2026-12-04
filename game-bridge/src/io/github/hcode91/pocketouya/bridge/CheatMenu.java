@@ -71,6 +71,10 @@ public final class CheatMenu {
         catch(RuntimeException|LinkageError error){Log.e(TAG,"Cheat menu unavailable",error);Toast.makeText(activity,"Cheat menu could not open. See the PocketRelicCheats log.",Toast.LENGTH_LONG).show();}
     }
 
+    /**
+     * Opens the cheat dialog: the value search (new search, unknown value, next search and its
+     * comparison), the results found so far, and the saved cheats.
+     */
     private void show(){
         if(scanner==null)scanner=new MemoryScanner(activity.getCacheDir());
         load();
@@ -148,6 +152,10 @@ public final class CheatMenu {
         run(()->{long bytes=scanner.snapshot(type,progress());return "Remembered "+(bytes>>20)+" MB. Change the value in the game, then pick Increased, Decreased or Changed and use Next search.";});
     }
 
+    /**
+     * Narrows the current results with the chosen comparison (equal to a value, increased,
+     * decreased, unchanged...).
+     */
     private void nextSearch(){
         if(busy)return;
         if(!scanner.hasResults()){Toast.makeText(activity,"Start with New search or Unknown value",Toast.LENGTH_SHORT).show();return;}
@@ -161,6 +169,10 @@ public final class CheatMenu {
 
     private interface Search{String run()throws Exception;}
 
+    /**
+     * Runs a memory search on a background thread (it can take seconds on a large game) and shows
+     * the results when it ends.
+     */
     private void run(Search search){
         busy=true;cancel=false;results.removeAllViews();status("Searching…");
         new Thread(()->{
@@ -186,6 +198,7 @@ public final class CheatMenu {
         return n==0?"Pick the kind of number, type the value the game shows, then New search.":n+" result"+(n==1?"":"s")+".";
     }
 
+    /** Lists the addresses still matching, with their current values; tap one to save it as a cheat. */
     private void showResults(){
         if(results==null)return;
         int y=scroll==null?0:scroll.getScrollY();
@@ -224,6 +237,7 @@ public final class CheatMenu {
 
     private void keepScroll(int y){if(scroll!=null)scroll.post(()->scroll.scrollTo(0,y));}
 
+    /** Saves a found address as a named cheat. */
     private void saveDialog(long address,MemoryScanner.Type type,Double current){
         EditText name=new EditText(activity);name.setHint("Name, e.g. Coins");name.setSingleLine(true);
         new AlertDialog.Builder(activity).setTitle("Save cheat").setView(padded(name))
@@ -235,6 +249,7 @@ public final class CheatMenu {
             }).setNegativeButton("Cancel",null).show();
     }
 
+    /** Lists the saved cheats, each with its value and a freeze switch; tap one to edit it. */
     private void showCheats(){
         if(saved==null)return;
         int y=scroll==null?0:scroll.getScrollY();
@@ -259,6 +274,7 @@ public final class CheatMenu {
         keepScroll(y);
     }
 
+    /** Edits a saved cheat: its name, a new value to write, or deleting it. */
     private void editDialog(Cheat c){
         LinearLayout form=new LinearLayout(activity);form.setOrientation(LinearLayout.VERTICAL);
         EditText name=new EditText(activity);name.setText(c.label);name.setSingleLine(true);form.addView(name);
@@ -284,6 +300,10 @@ public final class CheatMenu {
             .setNegativeButton("Cancel",null).show();
     }
 
+    /**
+     * Starts the thread that keeps frozen cheats at their values, writing them ten times a second.
+     * A cheat whose address can no longer be written is unfrozen.
+     */
     private static synchronized void startFreezer(){
         if(freezer!=null)return;
         freezer=new Thread(()->{
@@ -297,6 +317,7 @@ public final class CheatMenu {
         freezer.setDaemon(true);freezer.start();
     }
 
+    /** Loads this game's saved cheats once. */
     private void load(){
         if(loaded)return;loaded=true;
         try{
@@ -312,6 +333,7 @@ public final class CheatMenu {
         }catch(Exception error){Log.w(TAG,"Saved cheats unreadable",error);}
     }
 
+    /** Saves the cheats (name, address, type, value, frozen) for next time. */
     private void store(){
         try{
             JSONArray list=new JSONArray();

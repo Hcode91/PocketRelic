@@ -10,6 +10,7 @@ public final class VirtualPad {
     private final Map<Integer,Set<Object>> held=new LinkedHashMap<>();
     private float x,y,rx,ry,sx,sy;
     public VirtualPad(Sink sink){this.sink=sink;}
+    /** Presses or releases a key for one touch (owner); a key stays down while any owner holds it. */
     public void hold(int key,Object owner,boolean down){
         if(owner==null || !valid(key))throw new IllegalArgumentException("Unknown touch control");
         Set<Object> owners=held.get(key);boolean before=owners!=null&&!owners.isEmpty();
@@ -23,6 +24,10 @@ public final class VirtualPad {
     public void leftStick(float nextX,float nextY){
         float[] v=deadZone(nextX,nextY);sx=v[0];sy=v[1];updateLeft();
     }
+    /**
+     * Updates the left stick from the D-pad buttons, or from the stick when no D-pad button is
+     * held.
+     */
     private void updateLeft(){
         boolean dpad=held.containsKey(RIGHT)||held.containsKey(LEFT)||held.containsKey(DOWN)||held.containsKey(UP);
         float nextX=dpad?(held.containsKey(RIGHT)?1:0)-(held.containsKey(LEFT)?1:0):sx;
@@ -30,6 +35,7 @@ public final class VirtualPad {
         if(nextX!=x){x=nextX;sink.axis(0,x);}
         if(nextY!=y){y=nextY;sink.axis(1,y);}
     }
+    /** Clamps a stick position to the unit circle and zeroes small movements. */
     private static float[] deadZone(float nextX,float nextY){
         if(Float.isNaN(nextX)||Float.isInfinite(nextX)||Float.isNaN(nextY)||Float.isInfinite(nextY))throw new IllegalArgumentException("Invalid stick position");
         double length=Math.hypot(nextX,nextY);if(length>1){nextX=(float)(nextX/length);nextY=(float)(nextY/length);}else if(length<0.15){nextX=0;nextY=0;}
@@ -41,6 +47,7 @@ public final class VirtualPad {
         boolean changedX=nextX!=rx,changedY=nextY!=ry;rx=nextX;ry=nextY;
         if(changedX)sink.axis(11,rx);if(changedY)sink.axis(14,ry);
     }
+    /** Lets go of every key and centres both sticks (when the game is paused or left). */
     public void releaseAll(){
         List<Integer> keys=new ArrayList<>(held.keySet());float oldRX=rx,oldRY=ry;held.clear();x=0;y=0;rx=0;ry=0;sx=0;sy=0;
         RuntimeException failure=null;

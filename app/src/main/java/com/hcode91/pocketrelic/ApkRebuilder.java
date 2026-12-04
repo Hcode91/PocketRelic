@@ -91,6 +91,11 @@ public final class ApkRebuilder {
         if(abis.contains("armeabi"))out.put("lib/armeabi/"+CHEAT_LIBRARY,v7a);
         return out;
     }
+    /**
+     * Writes the converted APK: copies every entry, applying the manifest changes, the DEX patches
+     * (touch controls, rules), native-library repairs and the bundled bridge code, and drops the
+     * old signature.
+     */
     private static ManifestPatcher.Result rebuild(File in,File out,byte[] bridge,boolean touch,boolean runtimeRepair,int minimumTarget,boolean experimental,byte[] lowAddressLibrary,byte[] glesShim,boolean fullScreen,byte[][] cheats)throws IOException {
         boolean lowAddress=lowAddressLibrary!=null;
         try (ZipFile zip = new ZipFile(in)) {
@@ -220,6 +225,7 @@ public final class ApkRebuilder {
         }catch(NumberFormatException e){throw new IOException("Unsupported DEX filename",e);}
     }
 
+    /** Whether a file is part of the original APK signature (removed, since the copy is re-signed). */
     static boolean isOldSignature(String name) {
         if (!name.startsWith("META-INF/")) return false;
         String n = name.toUpperCase(java.util.Locale.ROOT);
@@ -227,6 +233,7 @@ public final class ApkRebuilder {
                 || n.endsWith(".DSA") || n.endsWith(".EC");
     }
 
+    /** Reads a stream into memory, failing past a size limit. */
     static byte[] readBounded(InputStream in, int maximum) throws IOException {
         try(InputStream input=in; ByteArrayOutputStream output=new ByteArrayOutputStream()) {
             byte[] buffer=new byte[8192]; int total=0;
@@ -238,6 +245,7 @@ public final class ApkRebuilder {
         }
     }
 
+    /** Reads a whole stream into memory. */
     static byte[] readAll(InputStream in) throws IOException {
         try (InputStream is = in; ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
             byte[] buf = new byte[1 << 16];

@@ -10,6 +10,10 @@ import org.jf.dexlib2.immutable.*;
 import org.jf.dexlib2.immutable.instruction.*;
 import org.jf.dexlib2.immutable.reference.*;
 
+/**
+ * Host tests for CallGuardRules, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class CallGuardRulesTest {
     static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
     static final String CTX = CallGuardRules.CONTEXT, CONN = CallGuardRules.CONN, LIST = "Ljava/util/List;", IT = "Ljava/util/Iterator;";

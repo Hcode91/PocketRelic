@@ -7,6 +7,11 @@ import android.util.Log;
 import java.io.*;
 import java.util.*;
 
+/**
+ * The global launch log: each game launch is recorded (game, package, mode, PocketRelic version)
+ * in the log under files/logs, and LaunchLogService captures what happens while it runs. finish()
+ * closes the record of the previous launch.
+ */
 final class LaunchLogging {
     private LaunchLogging(){}
     static GlobalLogFile file(Context context){return new GlobalLogFile(new File(context.getFilesDir(),"logs"));}

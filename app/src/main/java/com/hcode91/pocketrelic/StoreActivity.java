@@ -43,6 +43,10 @@ public class StoreActivity extends Activity {
 
     int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
+    /**
+     * The community store screen: a status line, a spinner, and the page's rows of game tiles; the
+     * server address can be changed from the menu.
+     */
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -68,6 +72,10 @@ public class StoreActivity extends Activity {
         load();
     }
 
+    /**
+     * Loads a store page (the front page, or the one named in the intent) from the community server
+     * on a background thread.
+     */
     private void load() {
         client = client(this);
         String page = getIntent().getStringExtra(EXTRA_PAGE);
@@ -84,6 +92,7 @@ public class StoreActivity extends Activity {
         }, "store-page").start();
     }
 
+    /** Shows a page: each row's title and a sideways-scrolling strip of game cards. */
     private void show(StoreClient.Page page) {
         spinner.setVisibility(View.GONE);
         int games = 0; for (StoreClient.Row r : page.rows) games += r.tiles.size();
@@ -100,6 +109,7 @@ public class StoreActivity extends Activity {
         }
     }
 
+    /** One game card: its image (loaded in the background) and title. */
     private View card(StoreClient.Tile tile) {
         LinearLayout card = new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(176), ViewGroup.LayoutParams.WRAP_CONTENT); lp.setMargins(0, 0, dp(10), 0);
@@ -125,6 +135,7 @@ public class StoreActivity extends Activity {
         return card;
     }
 
+    /** Opens a tile: another store page, a game's details, or the list of games in a bundle. */
     private void open(StoreClient.Tile tile) {
         if (tile.page != null) startActivity(new Intent(this, StoreActivity.class).putExtra(EXTRA_PAGE, tile.page).putExtra(EXTRA_TITLE, tile.title));
         else if (tile.pkg != null && !tile.pkg.isEmpty()) startActivity(new Intent(this, StoreGameActivity.class).putExtra(StoreGameActivity.EXTRA_PKG, tile.pkg));
@@ -135,6 +146,7 @@ public class StoreActivity extends Activity {
         }
     }
 
+    /** Lets the player set the community store server's address. */
     private void editServer() {
         EditText input = new EditText(this); input.setInputType(InputType.TYPE_TEXT_VARIATION_URI); input.setSingleLine(true);
         input.setText(prefs(this).getString("server", StoreClient.DEFAULT_SERVER));

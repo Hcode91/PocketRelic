@@ -9,6 +9,10 @@ import org.jf.dexlib2.iface.reference.*;
 import org.jf.dexlib2.immutable.*;
 import org.jf.dexlib2.immutable.instruction.*;
 
+/**
+ * Host tests for OuyaGameDataLocalRule, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class OuyaGameDataLocalRuleTest {
     static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
     static final String F = OuyaGameDataLocalRule.FACADE, S = "Ljava/lang/String;";

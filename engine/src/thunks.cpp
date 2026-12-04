@@ -1,3 +1,5 @@
+// PocketRelic engine - thunks (see thunks.h): a small ARM stub in guest memory for every
+// imported function, whose svc number selects the host implementation.
 #include "thunks.h"
 
 #include <stdexcept>

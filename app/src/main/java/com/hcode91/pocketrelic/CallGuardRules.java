@@ -86,6 +86,10 @@ public final class CallGuardRules {
         return r != null && r.getName().equals("getDrawable") && r.getDefiningClass().equals(RES) && r.getReturnType().equals(DRAWABLE)
                 && r.getParameterTypes().size() == 1 && r.getParameterTypes().get(0).toString().equals("I") && regs(i) == 2;
     }
+    /**
+     * Whether a method calls the OUYA store API (tv.ouya.console.api types): only inside such
+     * methods is a null receipt list treated as empty.
+     */
     static boolean usesOuyaStore(Method m) {
         if (m.getImplementation() == null) return false;
         for (Instruction i : m.getImplementation().getInstructions()) {
@@ -98,6 +102,10 @@ public final class CallGuardRules {
         return false;
     }
 
+    /**
+     * The helper added for android.legacy-unbind: calls Context.unbindService and ignores only
+     * 'Service not registered' (IllegalArgumentException).
+     */
     static Method unbindHelper(String owner) {
         MethodImplementationBuilder b = new MethodImplementationBuilder(2); // p0 context, p1 connection
         b.addLabel("start");
@@ -111,6 +119,10 @@ public final class CallGuardRules {
                 "V", 0x100a, Set.of(), Set.of(), b.getMethodImplementation());
     }
 
+    /**
+     * The helper added for ouya.store-offline.null-receipts: Iterable.iterator() that gives an
+     * empty iterator for null.
+     */
     static Method iteratorHelper(String owner) {
         MethodImplementationBuilder b = new MethodImplementationBuilder(2); // v0 local, p0 = Iterable (may be null)
         b.addInstruction(new BuilderInstruction21t(Opcode.IF_EQZ, 1, b.getLabel("empty")));
@@ -127,6 +139,10 @@ public final class CallGuardRules {
                 "Ljava/util/Iterator;", 0x100a, Set.of(), Set.of(), b.getMethodImplementation());
     }
 
+    /**
+     * The helper added for gms.plus-one-missing-drawable: Resources.getDrawable that returns null
+     * when the resource no longer exists.
+     */
     static Method drawableHelper(String owner) {
         MethodImplementationBuilder b = new MethodImplementationBuilder(3); // v0 local, p0 resources = v1, p1 id = v2
         b.addLabel("start");
@@ -144,6 +160,10 @@ public final class CallGuardRules {
 
     private static boolean ours(String type) { return type.startsWith("Lio/github/hcode91/pocketouya/") || type.startsWith("Lcom/hcode91/pocketrelic/") || type.startsWith("Lcom/hcode91/pocketmicro/"); }
 
+    /**
+     * Turns a virtual or interface call into a call to one of the static helpers above, with the
+     * same registers (the object becomes the first argument).
+     */
     private static BuilderInstruction toStatic(Instruction i, ImmutableMethodReference helper) {
         if (i instanceof FiveRegisterInstruction) {
             var f = (FiveRegisterInstruction) i;
@@ -153,6 +173,10 @@ public final class CallGuardRules {
         return new BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, r.getStartRegister(), r.getRegisterCount(), helper);
     }
 
+    /**
+     * Finds (and with apply, rewrites) the calls each rule guards across the game's DEX files, and
+     * counts them for the conversion report.
+     */
     private static Result run(Map<String, byte[]> input, boolean apply) {
         Result result = new Result();
         int unbinds = 0, iterators = 0, drawables = 0;

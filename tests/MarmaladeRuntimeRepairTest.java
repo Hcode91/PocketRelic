@@ -1,5 +1,9 @@
 package com.hcode91.pocketrelic;
 import java.io.*;import java.nio.*;import java.util.*;
+/**
+ * Host tests for MarmaladeRuntimeRepair, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class MarmaladeRuntimeRepairTest {
  static void check(boolean ok){if(!ok)throw new AssertionError("Marmalade PIC repair regression");}
  static byte[] fixture(){

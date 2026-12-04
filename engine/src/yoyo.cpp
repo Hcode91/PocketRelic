@@ -1,3 +1,5 @@
+// PocketRelic engine - runs a GameMaker: Studio 1.x Android game (see yoyo.h): loads
+// libyoyo.so, answers its Java calls and drives it a frame at a time.
 #include "yoyo.h"
 
 #include <sys/stat.h>

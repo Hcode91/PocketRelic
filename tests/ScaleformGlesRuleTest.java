@@ -5,6 +5,10 @@ import java.nio.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
+/**
+ * Host tests for ScaleformGlesRule, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class ScaleformGlesRuleTest {
     static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
     static final String LIB = "lib/armeabi-v7a/libgfxunity3d.so";

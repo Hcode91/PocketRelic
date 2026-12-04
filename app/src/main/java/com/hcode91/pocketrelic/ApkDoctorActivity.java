@@ -34,23 +34,27 @@ public final class ApkDoctorActivity extends Activity {
     private File file(String name){return new File(dir,name);}
     private boolean scanned(){return dir!=null&&file("original.apk").isFile()&&file("report.txt").isFile();}
     private boolean ready(){try{return scanned()&&file("ready").isFile()&&file("signed.apk").isFile()&&readText(file("ready")).equals(PREPARATION_VERSION);}catch(IOException e){return false;}}
+    /** Enables the buttons that make sense for the current step and shows the latest report. */
     private void render(){
         pick.setEnabled(!busy);prepare.setEnabled(!busy&&scanned());export.setEnabled(!busy&&ready());install.setEnabled(!busy&&ready());saveReport.setEnabled(!busy&&scanned());
         if(!busy){try{text.setText(scanned()?readText(file("report.txt")):"Select an original APK to inspect it for this phone. Nothing is installed automatically. Supported fixes produce a separately signed APK; unresolved issues stay visible. Scan results do not prove the APK is safe or that it will run. Export results before leaving this screen; working copies use temporary app storage.");}catch(Exception e){text.setText("Saved report unavailable. Select the APK again.");}}
     }
     private interface Work{void run()throws Exception;}
+    /** Runs a step on a background thread with a message shown, and reports an error if it fails. */
     private void job(String message,Work action){
         if(busy)return;busy=true;render();text.setText(message);
         new Thread(()->{String error=null;try{action.run();}catch(Exception e){error=e.getMessage()==null?e.toString():e.getMessage();}
             final String failure=error;runOnUiThread(()->{busy=false;if(isDestroyed()){if(isFinishing())clean(dir);return;}render();if(failure!=null)new AlertDialog.Builder(this).setTitle("APK doctor").setMessage(failure).setPositiveButton("OK",null).show();});
         },"apk-doctor").start();
     }
+    /** Copies the chosen APK into a fresh folder and inspects it. */
     private void scan(Uri uri){job("Copying and inspecting APK…",()->{
         clean(dir);dir=new File(getCacheDir(),"apk-doctor-"+UUID.randomUUID());if(!dir.mkdirs())throw new IOException("Cannot create inspection directory");
         try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(file("original.apk"))){copy(in,out,2L*1024*1024*1024);}
         String report=ModernApkDoctor.inspect(file("original.apk"),Build.VERSION.SDK_INT,Build.SUPPORTED_ABIS);
         writeText(file("report.txt"),report);
     });}
+    /** Builds the repaired, newly signed copy after the player confirms, then checks it. */
     private void prepare(){new AlertDialog.Builder(this).setTitle("Prepare a converted copy?")
         .setMessage("This raises an old target where supported, applies exact native-library repairs, and signs a new APK with PocketRelic's key. It does not resolve every reported issue. The publisher's original signing identity cannot be retained. Existing updates or signature checks may fail. On-screen touch controls are attempted automatically using supported input routes; the report explains any unsupported layouts. No purchase hooks are added.")
         .setPositiveButton("Prepare",(d,w)->job("Preparing and verifying converted APK…",()->{
@@ -80,6 +84,7 @@ public final class ApkDoctorActivity extends Activity {
             runOnUiThread(()->Toast.makeText(this,"Export complete",Toast.LENGTH_LONG).show());
         });
     }
+    /** Installs the prepared copy (asking for install permission first if needed). */
     private void install(){
         if(!ready())return;
         if(!getPackageManager().canRequestPackageInstalls()){new AlertDialog.Builder(this).setTitle("Allow APK installation").setMessage("Enable Allow from this source, return here, then tap Install again.").setPositiveButton("Settings",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).setNegativeButton("Cancel",null).show();return;}
@@ -89,6 +94,7 @@ public final class ApkDoctorActivity extends Activity {
             android.content.SharedPreferences p=getSharedPreferences("library",MODE_PRIVATE);Set<String> imported=new HashSet<>(p.getStringSet("imported",Collections.emptySet()));imported.add(pkg);p.edit().putStringSet("imported",imported).apply();
         });
     }
+    /** Reads a report file, with a size limit. */
     private static String readText(File source)throws IOException{
         try(InputStream in=new FileInputStream(source);ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] b=new byte[8192];int total=0;
@@ -99,6 +105,7 @@ public final class ApkDoctorActivity extends Activity {
     private static void writeText(File destination,String value)throws IOException{
         try(Writer out=new OutputStreamWriter(new FileOutputStream(destination),StandardCharsets.UTF_8)){out.write(value);}
     }
+    /** Copies a stream with a size limit (2 GiB). */
     private static void copy(InputStream in,OutputStream out,long limit)throws IOException{
         if(in==null||out==null)throw new IOException("Document provider did not open the file");byte[] b=new byte[65536];long total=0;
         for(int n;(n=in.read(b))!=-1;){total+=n;if(total>limit)throw new IOException("APK exceeds the 2 GiB input limit");out.write(b,0,n);}

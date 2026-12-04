@@ -1,5 +1,9 @@
 package com.hcode91.pocketrelic;
 import java.io.*;import java.nio.*;import java.nio.file.*;import java.util.zip.*;
+/**
+ * Host tests for NativeStartupChecks, run on a computer with no phone
+ * (scripts/test-compatibility.sh). Each test builds a small example input and checks the result.
+ */
 public final class NativeStartupChecksTest {
  static void check(boolean ok){if(!ok)throw new AssertionError("Native loading diagnostics regression");}
  static byte[] elf(boolean wide,int tag,int flags){

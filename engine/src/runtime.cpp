@@ -1,3 +1,5 @@
+// PocketRelic engine - the runtime (see runtime.h): the guest heap, threads, the host functions
+// that stand in for Android's libraries, and loading the game's modules.
 #include "runtime.h"
 
 #include "cpu.h"

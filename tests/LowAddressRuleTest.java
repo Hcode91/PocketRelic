@@ -12,6 +12,10 @@ import org.jf.dexlib2.immutable.*;
 import org.jf.dexlib2.immutable.instruction.*;
 import org.jf.dexlib2.immutable.reference.ImmutableMethodReference;
 
+/**
+ * Host tests for LowAddressRule, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class LowAddressRuleTest {
     static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
     static final String MAIN = GeneralCompatibilityTest.LAUNCHER, OTHER = "Lorg/example/Settings;", BASE = "Lcom/unity3d/player/UnityPlayerActivity;";

@@ -2,6 +2,10 @@ package com.hcode91.pocketrelic;
 import java.io.*;
 import java.nio.file.*;
 import java.util.zip.*;
+/**
+ * Host tests for ApkCompatibility, run on a computer with no phone
+ * (scripts/test-compatibility.sh). Each test builds a small example input and checks the result.
+ */
 public class ApkCompatibilityTest {
  static File apk(Path dir,String name,String...entries)throws Exception{
   Path file=dir.resolve(name);try(ZipOutputStream z=new ZipOutputStream(Files.newOutputStream(file))){

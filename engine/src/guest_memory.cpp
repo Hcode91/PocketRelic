@@ -1,3 +1,5 @@
+// PocketRelic engine - the 32-bit guest address space (see guest_memory.h): one 4 GiB host
+// reservation, with guest address A at host address base + A.
 #include "guest_memory.h"
 
 #include <cstring>

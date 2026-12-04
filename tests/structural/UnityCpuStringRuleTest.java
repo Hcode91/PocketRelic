@@ -1,5 +1,9 @@
 package com.hcode91.pocketrelic;
 import java.util.*;import org.jf.dexlib2.*;import org.jf.dexlib2.dexbacked.DexBackedDexFile;import org.jf.dexlib2.iface.*;import org.jf.dexlib2.iface.instruction.*;import org.jf.dexlib2.immutable.*;import org.jf.dexlib2.immutable.instruction.*;import org.jf.dexlib2.immutable.reference.*;
+/**
+ * Host tests for UnityCpuStringRule, run on a computer with no phone
+ * (./gradlew :app:testStructuralDetector). Each test builds a small example input and checks the result.
+ */
 public final class UnityCpuStringRuleTest {
  static void check(boolean b){if(!b)throw new AssertionError("CPU string rule regression");}
  static byte[] fixture(int reg,boolean extra)throws Exception{

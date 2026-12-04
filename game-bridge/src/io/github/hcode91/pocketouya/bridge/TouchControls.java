@@ -22,6 +22,11 @@ public final class TouchControls extends FrameLayout {
     public static void watch(Activity activity){
         try{watchApplication(activity);}catch(RuntimeException error){Log.e("PocketRelicControls","Unable to watch game activities",error);}
     }
+    /**
+     * Watches the game's activities so the controls are added to each of the game's own screens as
+     * it is shown (Unity, Marmalade and the game's own activities), and kept off other apps'
+     * screens.
+     */
     private static void watchApplication(Activity activity){
         final String pkg=activity.getPackageName();android.app.Application app=activity.getApplication();
         if(watched.containsKey(app))return;
@@ -52,6 +57,10 @@ public final class TouchControls extends FrameLayout {
     private final List<View> panels=new ArrayList<>();
     private boolean usable=true,shown=true;
 
+    /**
+     * Adds the touch controls over a game activity once (a second call for the same activity does
+     * nothing).
+     */
     public static void install(Activity activity){
         try{
             watch(activity);
@@ -69,6 +78,12 @@ public final class TouchControls extends FrameLayout {
         TouchControls controls=entry==null?null:entry.get();
         if(controls!=null)controls.releasePad();
     }
+    /**
+     * The on-screen pad: the left stick (and the right one for analog games), the D-pad, O/U/Y/A,
+     * L1/L2/R1/R2, Select/Start and the menu button, plus Hide pad, Input (the input mode) and, when
+     * enabled, Cheats. Input goes to the game the best way it supports: the engine's own input
+     * (Unity, Marmalade, GameMaker...) when detected, otherwise Android gamepad or key events.
+     */
     private TouchControls(final Activity activity)throws Exception{
         super(activity);
         setMotionEventSplittingEnabled(true);setFocusable(false);setClickable(false);
@@ -148,6 +163,11 @@ public final class TouchControls extends FrameLayout {
         }
         toggle.setOnClickListener(v->{releasePad();shown=!shown;for(View panel:panels)panel.setVisibility(shown?View.VISIBLE:View.GONE);toggle.setText(shown?"Hide pad":"Show pad");});
     }
+    /**
+     * The route pad input takes, by mode: 3 a virtual controller device through Shizuku; 0
+     * automatic (the engine's own input when detected); 2 key events; otherwise Android gamepad
+     * events.
+     */
     private VirtualPad createPad(Activity activity,int mode)throws Exception{
         // Shizuku virtual controller: a real "OUYA Game Controller" input device; falls back to the in-game route until connected.
         if(mode==3)return new VirtualPad(new VirtualDeviceSink(activity,nativeSink!=null?nativeSink:new AndroidPadSink(activity,false)));
@@ -185,6 +205,10 @@ public final class TouchControls extends FrameLayout {
         layout.setMargins(horizontal,top?bottomOrTop:0,horizontal,top?0:bottomOrTop);
         panels.add(panel);addView(panel,layout);
     }
+    /**
+     * One on-screen button that holds its game key down while a finger is on it (fingers are
+     * tracked so sliding between buttons works).
+     */
     private Button button(String text,final int key,int color){
         Button button=new Button(getContext());button.setText(text);button.setTextColor(Color.WHITE);
         button.setFocusable(false);button.setFocusableInTouchMode(false);
@@ -238,6 +262,10 @@ public final class TouchControls extends FrameLayout {
         }
     }
     private final Object stickOwner=new Object();
+    /**
+     * Passes a stick position (-1..1 on each axis) to the game, by whichever route it takes analog
+     * input.
+     */
     private void stick(Stick which,float x,float y){
         if(!usable)return;
         try{

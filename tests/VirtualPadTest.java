@@ -1,5 +1,9 @@
 import io.github.hcode91.pocketouya.bridge.VirtualPad;
 import java.util.*;
+/**
+ * Host tests for VirtualPad, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class VirtualPadTest {
  static void check(boolean value){if(!value)throw new AssertionError("Virtual pad state regression");}
  public static void main(String[]args){

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Compiles and runs the small set of host tests that need no libraries beyond the JDK
+# (compatibility checks, crash-log filtering, the global log, game log support).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 classes=$(mktemp -d)

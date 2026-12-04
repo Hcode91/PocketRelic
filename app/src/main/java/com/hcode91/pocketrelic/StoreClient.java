@@ -64,6 +64,7 @@ public final class StoreClient {
         String p = "ouya://launcher/discover/";
         return url != null && url.startsWith(p) && url.length() > p.length() ? url.substring(p.length()) : null;
     }
+    /** One query parameter's value from a URL (null if it has none). */
     static String query(String url, String key) {
         int q = url == null ? -1 : url.indexOf('?');
         if (q < 0) return null;
@@ -81,6 +82,7 @@ public final class StoreClient {
         return String.join(", ", out);
     }
 
+    /** Reads a store page from the server's JSON: its title and its rows of tiles. */
     static Page parsePage(String json) throws JSONException {
         JSONObject d = new JSONObject(json);
         Page page = new Page(); page.title = d.optString("title");
@@ -100,6 +102,7 @@ public final class StoreClient {
         return page;
     }
 
+    /** Reads one tile: a game, a link to another page, or a bundle. */
     static Tile parseTile(JSONObject t) {
         if (t == null) return null;
         Tile tile = new Tile();
@@ -117,6 +120,7 @@ public final class StoreClient {
         return tile;
     }
 
+    /** Reads a game's details: title, description, genres, images, download and so on. */
     static Game parseGame(String pkg, String json) throws JSONException {
         JSONObject d = new JSONObject(json);
         Game g = new Game(); g.pkg = pkg;
@@ -173,6 +177,7 @@ public final class StoreClient {
         throw new IOException("Too many redirects");
     }
 
+    /** Fetches a path from the community server as text, with a size limit. */
     String getJson(String path) throws IOException {
         HttpURLConnection c = open(base + path, 15000);
         try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {

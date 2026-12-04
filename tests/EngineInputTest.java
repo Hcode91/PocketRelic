@@ -1,5 +1,9 @@
 package com.hcode91.pocketrelic;
 import java.util.*;
+/**
+ * Host tests for EngineInput, run on a computer with no phone
+ * (./gradlew :app:testHost). Each test builds a small example input and checks the result.
+ */
 public final class EngineInputTest {
  static void check(boolean value){if(!value)throw new AssertionError("Engine input ownership regression");}
  public static void main(String[]args){

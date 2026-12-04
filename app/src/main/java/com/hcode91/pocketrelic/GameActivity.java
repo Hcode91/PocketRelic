@@ -41,6 +41,10 @@ public class GameActivity extends Activity {
     private final EngineInput input=new EngineInput((action,key)->{if(engineReady&&!stopped)Engine.key(action,key);});
     private final Object stickLeftOwner=new Object(),stickRightOwner=new Object(),stickUpOwner=new Object(),stickDownOwner=new Object();
 
+    /**
+     * Starts the engine for the game named in the intent and puts its picture on screen; controller
+     * input is passed to it from here.
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -85,6 +89,7 @@ public class GameActivity extends Activity {
         hideSystemBars();
     }
 
+    /** Full screen: hides the status and navigation bars until swiped in. */
     private void hideSystemBars() {
         WindowInsetsController c = getWindow().getInsetsController();
         if (c != null) {
@@ -102,6 +107,7 @@ public class GameActivity extends Activity {
         ui.post(() -> {releaseInput();updateControls();showLog(log);});
     }
 
+    /** Shows text (the engine's log, or why it stopped) in place of the game. */
     private void showLog(String text) {
         releaseInput();
         TextView tv = new TextView(this);
@@ -139,6 +145,7 @@ public class GameActivity extends Activity {
         return true;
     }
 
+    /** Whether a key came from a gamepad or joystick rather than the phone's own keys. */
     private static boolean isFromController(KeyEvent e) {
         int s = e.getSource();
         return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
@@ -150,6 +157,7 @@ public class GameActivity extends Activity {
     // Analog stick / hat → d-pad presses.
     private boolean stickUp, stickDown, stickLeft, stickRight;
 
+    /** Passes controller sticks and triggers to the game. */
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if(!acceptsInput())return super.dispatchGenericMotionEvent(e);
@@ -166,11 +174,13 @@ public class GameActivity extends Activity {
         return true;
     }
 
+    /** Passes a button to the game only when its state changed. */
     private boolean press(Object owner,boolean was, boolean now, int code) {
         if (now != was) input.hold(owner,code,now);
         return now;
     }
 
+    /** Back asks before quitting the game. */
     @Override
     public void onBackPressed() {
         releaseInput();
@@ -180,6 +190,7 @@ public class GameActivity extends Activity {
                 .setNegativeButton("Keep playing", null).show();
     }
 
+    /** Stops the engine, saves its log for the launcher, and closes the game's process. */
     private void finishGame() {
         releaseInput();
         LaunchLogging.append(this,gameName,"Engine quit",Engine.log());

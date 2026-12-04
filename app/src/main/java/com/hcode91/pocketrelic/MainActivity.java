@@ -76,6 +76,10 @@ public class MainActivity extends Activity {
         @Override public void onReceive(Context c, Intent i) { loadGames(); }
     };
 
+    /**
+     * Builds the screen, then fills the game list; also registers for the refresh broadcast sent
+     * after a game is installed or removed.
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -154,6 +158,10 @@ public class MainActivity extends Activity {
     private View playPage, managePage;
     private GridView grid;
 
+    /**
+     * The main screen in the OUYA's own style: the menu of sections beside the content in
+     * landscape, above it in portrait.
+     */
     private View buildUi() {
         boolean landscape = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         LinearLayout root = new LinearLayout(this);
@@ -292,6 +300,7 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** One row of the Manage section: a title, a line of explanation, and what tapping it does. */
     private void manageRow(LinearLayout parent, String title, String detail, Runnable action) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.VERTICAL);
@@ -339,6 +348,7 @@ public class MainActivity extends Activity {
         updateMenu();
     }
 
+    /** Highlights the selected menu section (and the focused one, for controllers and TV remotes). */
     private void updateMenu() {
         for (int i = 0; i < menuItems.length; i++) {
             TextView item = menuItems[i];
@@ -393,6 +403,10 @@ public class MainActivity extends Activity {
         @Override public Object getItem(int i) { return i < games.size() ? games.get(i) : null; }
         @Override public long getItemId(int i) { return i; }
 
+        /**
+         * One game tile in the grid: its OUYA tile art (or its banner or icon) on a card, with its
+         * name.
+         */
         @Override
         public View getView(int i, View convert, ViewGroup parent) {
             TileFrame tile = new TileFrame(MainActivity.this);
@@ -474,6 +488,10 @@ public class MainActivity extends Activity {
         return getSharedPreferences("library", MODE_PRIVATE);
     }
 
+    /**
+     * Finds every game to show: installed apps with the OUYA game category, games PocketRelic
+     * converted (the 'imported' set), and installed Windows Phone games. Sorted by name.
+     */
     private void loadGames() {
         PackageManager pm = getPackageManager();
         Map<String, Game> found = new LinkedHashMap<>();
@@ -502,6 +520,10 @@ public class MainActivity extends Activity {
         empty.setVisibility(games.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
+    /**
+     * Adds one installed Android game to the list, preferring its ouya_icon tile art, then its TV
+     * banner.
+     */
     private void addGame(Map<String, Game> found, PackageManager pm, String pkg) {
         if (found.containsKey(pkg) || pkg.equals(getPackageName())) return;
         try {
@@ -522,6 +544,10 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * Starts a game: a Windows Phone game through WinPhone, an Android one through its launch
+     * intent (or its OUYA launcher activity), with the launch recorded in the global log.
+     */
     private void launch(Game g) {
         if (g.wp != null) { wpRunning = g.wp; WinPhone.launch(this, g.wp, false, WP_LAUNCH); return; }
         LaunchLogging.begin(this,g.label.toString(),g.pkg,g.pkg,"Installed Android game");
@@ -541,6 +567,11 @@ public class MainActivity extends Activity {
         catch(RuntimeException error){LaunchLogging.append(this,g.label.toString(),"Launch failed",error.toString());LaunchLogging.finish(this);Toast.makeText(this,"Could not launch game: "+error.getMessage(),Toast.LENGTH_LONG).show();}
     }
 
+    /**
+     * The long-press menu for a game. Windows Phone: play (with or without logging), achievements,
+     * exporting logs, removing it, reporting a problem. OUYA: play, app info, uninstall, the
+     * GameMaker engine, capturing a log, adding an OBB (Shizuku), saving its game log, reporting.
+     */
     private void gameOptions(Game g) {
         if (g.wp != null) {
             new AlertDialog.Builder(this)
@@ -665,6 +696,10 @@ public class MainActivity extends Activity {
         startActivityForResult(pick, PICK_APK);
     }
 
+    /**
+     * Results of the pickers and other activities: an APK to convert, an OBB to copy, where to save
+     * a game log, and the Windows Phone runtime's install, uninstall and launch results.
+     */
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -687,6 +722,10 @@ public class MainActivity extends Activity {
         startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_OBB);
     }
 
+    /**
+     * Copies a game's .obb expansion file into Android/obb/<package>/, where the game looks for it
+     * (the file must be named as Google Play names them).
+     */
     private void copyObb(String pkg, Uri uri) {
         String name = null;
         try (android.database.Cursor c = getContentResolver().query(uri, new String[] { android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) {
@@ -712,6 +751,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton("Copy anyway", (d, w) -> copy.run()).setNegativeButton("Cancel", null).show();
     }
 
+    /** Shows (or updates) the 'Adding game' progress dialog from any thread. */
     private void showProgress(String msg) {
         ui.post(() -> {
             if (progress == null) {
@@ -732,6 +772,10 @@ public class MainActivity extends Activity {
     }
 
     private boolean assessingApk;
+    /**
+     * First step of adding an OUYA game: copies the picked APK to the cache and inspects it
+     * (ApkRepairAssessment) on a background thread, then shows what fixes it needs.
+     */
     private void assessImport(Uri uri) {
         if(assessingApk)return;
         assessingApk=true;showProgress("Assessing APK and supported fixes…");
@@ -749,6 +793,11 @@ public class MainActivity extends Activity {
             finally {cached.delete();hideProgress();ui.post(()->assessingApk=false);}
         },"apk-repair-assessment").start();
     }
+    /**
+     * Shows the assessment report, with buttons to convert the game normally, with the runtime
+     * repairs it was found to need, or (for the few builds it applies to) the experimental Unity
+     * repair.
+     */
     private void showApkAssessment(Uri uri,ApkRepairAssessment.Result assessment) {
         TextView text=new TextView(this);text.setPadding(dp(20),dp(12),dp(20),dp(12));text.setText(assessment.report);text.setTextIsSelectable(true);
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(text);
@@ -772,6 +821,10 @@ public class MainActivity extends Activity {
             .setNegativeButton("Cancel",null).show();
     }
 
+    /**
+     * The confirmation for the experimental embedded-runtime Unity repair, with what it does and
+     * its risks.
+     */
     private void confirmExperimentalImport(Uri uri) {
         LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(20),dp(8),dp(20),dp(8));
         TextView info=new TextView(this);info.setText("Use the complete original APK. This attempts the ARM-only embedded-runtime repair tested locally with Monocle Man: replace a structurally matched proxy pair with its real runtimes and repair Unity's ARM finalizer. Other APKs with the same supported structure can match.\n\nLocal checks do not prove whole-program safety or phone startup. Unsupported layouts and Thumb-dependent repairs remain unchanged. The report explains the result before installation. Assets are preserved. A matching Unity CPU-description getter receives a null-string fallback.\n\nEvery conversion attempts to add the existing OUYA pad to matching game activities. Input compatibility is reported separately; some games may ignore fallback events. Offline purchase hooks are off for this experiment. Existing saves may matter when replacing an installed game.\n\nOrdinary startup repairs and the APK doctor do not select this experiment.");content.addView(info);
@@ -781,6 +834,11 @@ public class MainActivity extends Activity {
             .setNegativeButton("Cancel",null).show();
     }
 
+    /**
+     * The options before converting a game: keeping its original Android version (Shizuku install),
+     * full screen on wide phones, the low-address helper, cheats; with an explanation of what the
+     * conversion will do.
+     */
     private void confirmImport(Uri uri,boolean runtimeRepair) {
         LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(20),dp(8),dp(20),dp(8));
         TextView explanation=new TextView(this);
@@ -842,6 +900,10 @@ public class MainActivity extends Activity {
         }catch(Exception ignored){}
         return null;
     }
+    /**
+     * Installs a converted game. Keeping its original Android version needs Shizuku (Android
+     * refuses such installs otherwise); the game is remembered as imported either way.
+     */
     private void installConverted(File signed,String pkg,boolean keepTarget){
         if(keepTarget){
             Set<String> imported=new HashSet<>(prefs().getStringSet("imported",new HashSet<>()));
@@ -858,6 +920,10 @@ public class MainActivity extends Activity {
         }
         installConverted(signed,pkg);
     }
+    /**
+     * Installs a converted game with Android's own installer (on a background thread), and
+     * remembers it as imported.
+     */
     private void installConverted(File signed,String pkg){
         new Thread(()->{
             try {
@@ -869,6 +935,12 @@ public class MainActivity extends Activity {
         },"install-conversion").start();
     }
 
+    /**
+     * Converts an OUYA game: copies the APK, rewrites it for this Android version
+     * (ApkRebuilder.prepareForInstall: manifest, compatibility rules, the game bridge and any
+     * native helpers chosen), signs it with PocketRelic's key, shows the compatibility report if
+     * there is one, and installs it.
+     */
     private void importApk(Uri uri, boolean runtimeRepair, boolean experimental, boolean keepTarget, boolean lowAddress, boolean fullScreen, boolean cheats) {
         showProgress("Copying the game…");
         new Thread(() -> {

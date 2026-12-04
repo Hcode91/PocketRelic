@@ -1,5 +1,9 @@
 package com.hcode91.pocketrelic;
 import java.io.*;import java.nio.file.*;import java.nio.charset.StandardCharsets;import java.util.*;import java.util.concurrent.*;
+/**
+ * Host tests for GlobalLogFile, run on a computer with no phone
+ * (scripts/test-compatibility.sh). Each test builds a small example input and checks the result.
+ */
 public final class GlobalLogFileTest {
  static void check(boolean value){if(!value)throw new AssertionError("Global journal/export regression");}
  public static void main(String[]args)throws Exception{

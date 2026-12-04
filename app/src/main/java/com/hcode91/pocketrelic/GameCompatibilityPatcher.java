@@ -37,6 +37,10 @@ public final class GameCompatibilityPatcher {
         while(type!=null&&seen.add(type)) {if(ACTIVITY_BASES.contains(type))return true;ClassDef cls=classes.get(type);if(cls==null)return false;type=cls.getSuperclass();}
         return false;
     }
+    /**
+     * Whether a game class's method overrides one Android itself calls on an Activity (following
+     * the superclass chain up to an Android activity class).
+     */
     private static boolean overridable(ClassDef cls,String name,String signature,Map<String,ClassDef> classes){
         Set<String> seen=new HashSet<>();String parent=cls.getSuperclass();
         while(parent!=null&&seen.add(parent)) {
@@ -47,6 +51,10 @@ public final class GameCompatibilityPatcher {
         }
         return false;
     }
+    /**
+     * Whether a launch activity can be hooked: a concrete Activity subclass that has not been
+     * patched already.
+     */
     private static boolean canHook(ClassDef cls,Map<String,ClassDef> classes){
         if(cls==null||AccessFlags.INTERFACE.isSet(cls.getAccessFlags())||AccessFlags.ABSTRACT.isSet(cls.getAccessFlags())||!activity(cls.getType(),classes))return false;
         for(Method m:cls.getMethods())if(m.getName().startsWith("pocketouyaOriginal_"))return false;
@@ -58,6 +66,10 @@ public final class GameCompatibilityPatcher {
         }
         return true;
     }
+    /**
+     * Whether the game uses the OUYA SDK's native input route (OuyaUnityActivity with native key
+     * and axis dispatch), which TouchControls can feed directly.
+     */
     private static boolean nativeRoute(ClassDef cls,Map<String,ClassDef> classes){
         Method keys=method(classes.get("Ltv/ouya/sdk/OuyaUnityActivity;"),"dispatchKeyEventNative","(III)V");
         Method axes=method(classes.get("Ltv/ouya/sdk/OuyaUnityActivity;"),"dispatchGenericMotionEventNative","(IIF)V");
@@ -69,6 +81,10 @@ public final class GameCompatibilityPatcher {
     private static boolean fields(ClassDef cls,String...pairs){
         if(cls==null)return false;for(int n=0;n<pairs.length;n+=2){boolean found=false;for(Field f:cls.getFields())if(f.getName().equals(pairs[n])&&f.getType().equals(pairs[n+1])&&!AccessFlags.STATIC.isSet(f.getAccessFlags()))found=true;if(!found)return false;}return true;
     }
+    /**
+     * Whether a method sends input as JSON to the Unity object 'OuyaGameObject' (the legacy OUYA
+     * Unity plugin's route).
+     */
     private static boolean sendsJson(Method m){
         if(m==null||!concrete(m))return false;boolean target=false,json=false,send=false;
         for(Instruction i:m.getImplementation().getInstructions())if(i instanceof ReferenceInstruction){Object r=((ReferenceInstruction)i).getReference();
@@ -86,6 +102,10 @@ public final class GameCompatibilityPatcher {
             if(r instanceof MethodReference){MethodReference ref=(MethodReference)r;if(ref.getDefiningClass().equals(owner)&&ref.getName().equals("GenericSendMessage")&&ref.getParameterTypes().equals(Arrays.asList("Ljava/lang/String;",argument))&&ref.getReturnType().equals("V"))call=true;}
         }return name&&call;
     }
+    /**
+     * Whether an activity uses the legacy OUYA JSON controller route: the plugin's input fields and
+     * inner classes, and a method that sends JSON to Unity.
+     */
     static boolean legacyJsonRoute(ClassDef cls,Map<String,ClassDef> classes){
         String owner=cls.getType(),prefix=owner.substring(0,owner.length()-1),input=prefix+"$InputContainer;",device=prefix+"$Device;";
         if(!fields(cls,"m_enableInput","Ljava/lang/Boolean;","m_enableUnity","Ljava/lang/Boolean;")
@@ -102,6 +122,10 @@ public final class GameCompatibilityPatcher {
             &&callback(method(cls,"onKeyDown","(ILandroid/view/KeyEvent;)Z"),owner,input,"onKeyDown")&&callback(method(cls,"onKeyUp","(ILandroid/view/KeyEvent;)Z"),owner,input,"onKeyUp")
             &&callback(method(cls,"onGenericMotionEvent","(Landroid/view/MotionEvent;)Z"),owner,input,"onGenericMotionEvent")&&callback(method(cls,"sendDevices","()V"),owner,"Ljava/util/ArrayList;","onSetDevices");
     }
+    /**
+     * Whether the game is a Marmalade one whose activity passes keys to the engine through
+     * LoaderKeyboard, which TouchControls can call directly.
+     */
     private static boolean marmaladeRoute(ClassDef cls,Map<String,ClassDef> classes){
         String loader="Lcom/ideaworks3d/marmalade/LoaderActivity;";
         Method down=method(classes.get(loader),"onKeyDown","(ILandroid/view/KeyEvent;)Z"),up=method(classes.get(loader),"onKeyUp","(ILandroid/view/KeyEvent;)Z");
@@ -110,6 +134,12 @@ public final class GameCompatibilityPatcher {
         Set<String> seen=new HashSet<>();String type=cls.getType();
         while(type!=null&&seen.add(type)){if(type.equals(loader))return true;ClassDef parent=classes.get(type);if(parent==null)break;type=parent.getSuperclass();}return false;
     }
+    /**
+     * Adds the touch controls to a game's DEX code: each launch activity that can be hooked gets
+     * calls into TouchControls (see hookActivity), and a GameMaker runner its controller rewrite.
+     * Returns the changed DEX files and a report of what was done. DEX with deliberately invalid
+     * instructions (old copy protection) is left untouched.
+     */
     public static Result patch(Map<String,byte[]> input,Set<String> launchers,boolean touch)throws IOException {
         try {
             Map<String,DexBackedDexFile> files=new LinkedHashMap<>();Map<String,ClassDef> classes=new HashMap<>();
@@ -157,6 +187,11 @@ public final class GameCompatibilityPatcher {
             result.report=report.toString();return result;
         }catch(IOException e){throw e;}catch(Exception e){throw new IOException("Cannot inspect this game's DEX layout. Try normal conversion.",e);}
     }
+    /**
+     * Rewrites an activity so its onCreate, onResume and onPause call TouchControls (watch,
+     * install, release) around the game's own versions, which are kept renamed as
+     * pocketouyaOriginal_*. An activity without its own version calls the superclass's.
+     */
     private static ClassDef hookActivity(ClassDef cls,boolean legacy){
         List<Method> methods=new ArrayList<>();
         for(Method m:cls.getMethods()) {
