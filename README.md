@@ -151,6 +151,10 @@ game, phone and PocketRelic version filled in. Attach the game's log (**Save gam
 Windows Phone games **Export Windows Phone logs** after **Play with logging**). You can also open
 an issue directly on the [Issues](https://github.com/Hcode91/PocketRelic/issues) page.
 
+Reports take logs and screenshots only. A check runs on every report and comment: uploaded files
+other than text logs, PocketRelic's own log `.zip` and pictures or videos, and links to game or
+archive files, are taken out automatically, with a comment saying why.
+
 ## Releases
 
 Add a section for the new version to [CHANGELOG.md](CHANGELOG.md) (a heading like `## 0.2.0`),

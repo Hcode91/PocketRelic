@@ -12,7 +12,9 @@ body:
         - **Windows Phone game:** long-press the game → **Play with logging**, reproduce the problem,
           then long-press it again → **Export Windows Phone logs**.
 
-        Please don't attach or link game files (.apk, .xap, .obb).
+        **Reports take logs and screenshots only.** Attach the saved log (`.txt`) or the Windows Phone
+        log export (`.zip`) as they are. Game files (.apk, .xap, .obb), other archives, and links to
+        them are removed from reports automatically.
   - type: input
     id: game
     attributes:
@@ -59,3 +61,10 @@ body:
       description: Drag the saved log file here, or tap to attach it.
     validations:
       required: false
+  - type: checkboxes
+    id: no-game-files
+    attributes:
+      label: Files
+      options:
+        - label: I haven't attached or linked any game files or other copyrighted files.
+          required: true
