@@ -13,8 +13,9 @@ android {
             applicationId 'com.hcode91.pocketrelic'
             targetSdk 35
             versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
-            // CI sets APP_VERSION: the tag's version for a release (v0.2.0), else 0.1.<run>.
-            versionName((System.getenv('APP_VERSION') ?: ("0.1." + (System.getenv('GITHUB_RUN_NUMBER') ?: 'dev'))).replaceFirst('^v', ''))
+            // CI sets APP_VERSION: the release's version (v0.2.0), or for an ordinary build the
+            // newest CHANGELOG.md version plus -dev.<run> (0.2.1-dev.12). A local build is "dev".
+            versionName((System.getenv('APP_VERSION') ?: 'dev').replaceFirst('^v', ''))
         }
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild {

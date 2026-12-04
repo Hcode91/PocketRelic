@@ -19,8 +19,10 @@ env:
   # A release is a pushed version tag (v0.2.0) or a manual run given a version; the release job
   # then creates the tag itself. RELEASE_TAG is empty for an ordinary build.
   RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (inputs.release && format('v{0}', inputs.release)) || '' }}
-  # The version a build carries: the release's (v0.2.0 -> 0.2.0), else 0.1.<run>.
-  APP_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (inputs.release && inputs.release) || format('0.1.{0}', github.run_number) }}
+  # The version a build carries: the release's (v0.2.0 -> 0.2.0). For an ordinary build it is set
+  # by the "Version for an ordinary build" step: the newest CHANGELOG.md version plus -dev.<run>
+  # (0.2.1-dev.12), so a test build reads as newer than the last release and older than the next.
+  APP_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || (inputs.release && inputs.release) || '' }}
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -31,6 +33,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Version for an ordinary build
+        if: env.APP_VERSION == ''
+        run: |
+          last=$(awk '/^## [0-9]/ { print $2; exit }' CHANGELOG.md)
+          echo "APP_VERSION=${last:-0.0.0}-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -111,6 +118,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Version for an ordinary build
+        if: env.APP_VERSION == ''
+        run: |
+          last=$(awk '/^## [0-9]/ { print $2; exit }' CHANGELOG.md)
+          echo "APP_VERSION=${last:-0.0.0}-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
       - name: Check out WPR (pinned)
         run: git submodule update --init --depth 1 winphone/wpr
       - uses: actions/setup-java@v5
