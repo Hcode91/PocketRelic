@@ -146,14 +146,44 @@ More: [touch controls](docs/touch-controls.md).
 
 ## Reporting a problem
 
-Long-press the game and choose **Report a problem**: it opens the issue form on GitHub with the
-game, phone and PocketRelic version filled in. Attach the game's log (**Save game log**, or for
-Windows Phone games **Export Windows Phone logs** after **Play with logging**). You can also open
-an issue directly on the [Issues](https://github.com/Hcode91/PocketRelic/issues) page.
+Reports go to PocketRelic's GitHub page as an issue, so you need a free GitHub account. Nothing
+is sent from the app by itself: you fill in the form and submit it.
+
+**Get the log first.** It's what makes a report useful.
+
+*OUYA games:*
+1. Play the game until the problem happens, then close it.
+2. Long-press the game in **PLAY**, choose **Save game log** and pick where to save it. The log
+   holds the game's last three runs and how Android says each one ended.
+
+*Windows Phone games (Windows Phone edition):*
+1. Long-press the game and choose **Play with logging**, then play until the problem happens.
+2. Long-press the game again and choose **Export Windows Phone logs**. This saves one `.zip`.
+
+**Then report it:**
+1. Long-press the game and choose **Report a problem → Open the form**. GitHub's form opens in
+   your browser with the game, your phone and your PocketRelic version filled in.
+2. Fill in the rest of the form (below), attach the log, tick the box and submit.
+
+You can also open an issue directly on the [Issues](https://github.com/Hcode91/PocketRelic/issues)
+page and fill in the same form.
+
+**The report form:**
+
+| Field | What to write | Example |
+| --- | --- | --- |
+| Game (required) | The game's name, and its package name if you know it (filled in from the app) | Maldita Castilla (com.locomalito.maldita) |
+| Which PocketRelic (required) | OUYA (`PocketRelic-x.y.z.apk`) or the Windows Phone edition (`PocketRelic-WindowsPhone-x.y.z.apk`) | OUYA |
+| PocketRelic version (required) | Filled in from the app; also in Android's app info or the APK's file name | 0.2.1 |
+| Phone and Android version (required) | Filled in from the app | Samsung Galaxy S23, Android 15 |
+| What happened (required) | What you did, what you expected, and what happened instead (crash, black screen, no sound, controls not working...) | Chose New Game; the screen went black and the game closed. |
+| Log | The saved log file or `.zip`, attached by dragging it in or tapping to attach | |
+| Files (required) | Tick the box to confirm you haven't attached or linked any game files | |
 
 Reports take logs and screenshots only. A check runs on every report and comment: uploaded files
 other than text logs, PocketRelic's own log `.zip` and pictures or videos, and links to game or
-archive files, are taken out automatically, with a comment saying why.
+archive files, are taken out automatically, with a comment saying why. Screenshots of the problem
+are welcome.
 
 ## Releases
 
