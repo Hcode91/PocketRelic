@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
      */
     public static final String ACTION_LAUNCH_GAME = "com.hcode91.pocket.LAUNCH_GAME";
     private static final String OUYA_GAME = "tv.ouya.intent.category.GAME";
-    private static final int PICK_APK = 1, PICK_OBB = 2, SAVE_LOG = 3, WP_INSTALL = 30, WP_LAUNCH = 31, WP_UNINSTALL = 32;
+    private static final int PICK_APK = 1, PICK_OBB = 2, SAVE_LOG = 3, EXPORT_APK = 4, WP_INSTALL = 30, WP_LAUNCH = 31, WP_UNINSTALL = 32;
     private WinPhone.Game wpRunning;
     private String obbFor;
 
@@ -570,7 +570,7 @@ public class MainActivity extends Activity {
     /**
      * The long-press menu for a game. Windows Phone: play (with or without logging), achievements,
      * exporting logs, removing it, reporting a problem. OUYA: play, app info, uninstall, the
-     * GameMaker engine, capturing a log, adding an OBB (Shizuku), saving its game log, reporting.
+     * GameMaker engine, capturing a log, adding an OBB (Shizuku), saving its game log, reporting, exporting its APK.
      */
     private void gameOptions(Game g) {
         if (g.wp != null) {
@@ -594,8 +594,9 @@ public class MainActivity extends Activity {
                 .setTitle(g.label)
                 .setItems(new String[] { "Play", "App info", "Uninstall", "Engine test (developer)",
                         "Play with GameMaker engine + touch (beta)", "Capture log + export APK", "Add OBB data file (Shizuku)",
-                        "Save game log", "Report a problem" }, (d, which) -> {
+                        "Save game log", "Report a problem", "Export APK" }, (d, which) -> {
                     if (which == 0) launch(g);
+                    else if (which == 9) { exportFor = g.pkg; ApkExport.choose(this, g.pkg, g.label.toString(), EXPORT_APK); }
                     else if (which == 7) { logFor = g.pkg; GameLogSave.choose(this, g.pkg, g.label.toString(), SAVE_LOG); }
                     else if (which == 8) GameLogSave.report(this, g.label.toString(), g.pkg);
                     else if (which == 6) pickObb(g);
@@ -698,7 +699,7 @@ public class MainActivity extends Activity {
 
     /**
      * Results of the pickers and other activities: an APK to convert, an OBB to copy, where to save
-     * a game log, and the Windows Phone runtime's install, uninstall and launch results.
+     * a game log or an exported APK, and the Windows Phone runtime's install, uninstall and launch results.
      */
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -709,6 +710,8 @@ public class MainActivity extends Activity {
             copyObb(obbFor, data.getData());
         if (requestCode == SAVE_LOG && resultCode == RESULT_OK && data != null && data.getData() != null && logFor != null)
             GameLogSave.write(this, logFor, data.getData());
+        if (requestCode == EXPORT_APK && resultCode == RESULT_OK && data != null && data.getData() != null && exportFor != null)
+            ApkExport.write(this, exportFor, data.getData());
         if (requestCode == WP_INSTALL || requestCode == WP_UNINSTALL) loadGames();
         if (requestCode == WP_LAUNCH) { WinPhone.logResult(this, wpRunning, resultCode, data); wpRunning = null; loadGames(); }
     }
@@ -716,6 +719,8 @@ public class MainActivity extends Activity {
     /** Some games (for example Gameloft's) keep their data in a separate .obb file in Android/obb/<package>/. */
     /** The game whose log is being saved, while the save location is being chosen. */
     private String logFor;
+    /** The game whose APK is being exported, while the save location is being chosen. */
+    private String exportFor;
 
     private void pickObb(Game g) {
         obbFor = g.pkg;

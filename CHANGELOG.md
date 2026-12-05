@@ -3,6 +3,13 @@
 Each release's section becomes its notes on the releases page. Add the next version's section
 here before tagging it (see *Releases* in the README).
 
+## Unreleased
+
+- **Export APK** in a converted game's long-press menu saves the converted `.apk` as a file, with
+  no Shizuku. It installs by itself, without PocketRelic, so it can be kept as a backup or put on
+  another phone. Windows Phone games aren't included: they run inside PocketRelic.
+- Test builds from main are named after the last release (for example `0.2.1-dev.12`).
+
 ## 0.2.1
 
 **Reporting problems**

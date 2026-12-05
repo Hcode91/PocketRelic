@@ -130,6 +130,9 @@ More: [touch controls](docs/touch-controls.md).
   native crash or a freeze) and what is still in Android's log buffer. Also a global game log with
   full export, and live crash capture through Shizuku or from a bug-report file. Nothing is uploaded. See [global log](docs/global-game-log.md) and
   [crash capture](docs/crash-capture.md).
+- **Export APK:** long-press a converted game and choose **Export APK** to save its converted
+  `.apk` as a file, with no Shizuku. It installs by itself, without PocketRelic, on this phone or
+  another one. Keep it for your own devices: it contains the game.
 - **OBB data files:** some games (Gameloft's, for example) keep their data in a separate `.obb`
   file. Long-press the game and choose **Add OBB data file (Shizuku)** to copy it into
   `Android/obb/<package>/`, which Android 13+ otherwise blocks.
