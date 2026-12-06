@@ -190,7 +190,12 @@ are welcome.
 
 ## Releases
 
-Add a section for the new version to [CHANGELOG.md](CHANGELOG.md) (a heading like `## 0.2.0`),
+Untested changes go on the `dev` branch. Every push to any branch builds a test APK, which you
+download from that run's page under *Actions*; nothing from `dev` is published. Once a change
+works, merge `dev` into `main` with a pull request. Each push to `main` updates the public
+*latest* pre-release.
+
+To publish a version, add a section for the new version to [CHANGELOG.md](CHANGELOG.md) (a heading like `## 0.2.0`),
 then either push a tag such as `v0.2.0`, or open Actions → *Android APK* → *Run workflow* and
 enter the version (`0.2.0`), which also works from the GitHub app on a phone. CI builds both APKs with that version, signs them with the
 release key (it refuses to publish without it) and creates the release, with that changelog

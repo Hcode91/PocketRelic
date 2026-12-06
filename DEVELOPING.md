@@ -71,6 +71,8 @@ Every step writes to a report shown to the player, so a repair that did not appl
 
 ## Rules
 
+- Push untested work to `dev`, and merge it into `main` once it has been tried on a phone.
+
 - No game files in the repo or in issues.
 - Keep repairs general and explained.
 - The README and CHANGELOG say what changed for players.
