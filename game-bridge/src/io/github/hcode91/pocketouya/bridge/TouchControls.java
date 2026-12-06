@@ -143,10 +143,6 @@ public final class TouchControls extends FrameLayout {
         shown=settings.getBoolean("shown",!hiddenByDefault(activity));
         for(View panel:panels)panel.setVisibility(shown?View.VISIBLE:View.GONE);
         buildMenu(activity);
-        if(!settings.getBoolean("back_menu_hint_v1",false)){
-            settings.edit().putBoolean("back_menu_hint_v1",true).apply();
-            Toast.makeText(activity,"Press Back for the PocketRelic menu: hide the controls, input mode"+(CheatMenu.enabled(activity)?", cheats":"")+".",Toast.LENGTH_LONG).show();
-        }
     }
     /** Marker asset added at conversion when "Start with the touch controls hidden" was ticked. */
     static final String HIDDEN_MARKER="pocketouya/controls_hidden";
