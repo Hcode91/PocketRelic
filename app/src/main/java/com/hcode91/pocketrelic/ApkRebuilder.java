@@ -38,9 +38,13 @@ public final class ApkRebuilder {
      * menu: a marker asset read by the touch controls plus libpocketouya_cheatmem.so in the game's ARM ABIs.
      */
     public static ManifestPatcher.Result prepareForInstall(File in,File out,byte[] bridge,boolean runtimeRepair,boolean experimental,int minimumTarget,byte[] lowAddressLibrary,byte[] glesShim,boolean fullScreen,byte[] cheat32,byte[] cheat64)throws IOException {
+        return prepareForInstall(in,out,bridge,runtimeRepair,experimental,minimumTarget,lowAddressLibrary,glesShim,fullScreen,cheat32,cheat64,false);
+    }
+    /** As above; controlsHidden starts the game with the touch controls hidden (Back's menu shows them). */
+    public static ManifestPatcher.Result prepareForInstall(File in,File out,byte[] bridge,boolean runtimeRepair,boolean experimental,int minimumTarget,byte[] lowAddressLibrary,byte[] glesShim,boolean fullScreen,byte[] cheat32,byte[] cheat64,boolean controlsHidden)throws IOException {
         byte[][] cheats=cheat32==null||cheat64==null?null:new byte[][]{cheat32,cheat64};
         if(experimental&&runtimeRepair)throw new IOException("Experimental runtime preparation must be selected separately from ordinary startup repairs");
-        return rebuild(in,out,bridge,true,runtimeRepair,minimumTarget,experimental,lowAddressLibrary,glesShim,fullScreen,cheats);
+        return rebuild(in,out,bridge,true,runtimeRepair,minimumTarget,experimental,lowAddressLibrary,glesShim,fullScreen,cheats,controlsHidden);
     }
     public static ManifestPatcher.Result rebuild(File in, File out) throws IOException {
         return rebuild(in,out,null,false,false);
@@ -69,6 +73,8 @@ public final class ApkRebuilder {
     }
     /** Path of the marker asset that switches on the in-game cheat menu (CheatMenu.MARKER in the bridge). */
     static final String CHEAT_MARKER="assets/pocketouya/cheats";
+    /** Marker asset that starts the game with its touch controls hidden (TouchControls.HIDDEN_MARKER). */
+    static final String HIDDEN_MARKER="assets/pocketouya/controls_hidden";
     static final String CHEAT_LIBRARY="libpocketouya_cheatmem.so";
 
     /**
@@ -97,6 +103,9 @@ public final class ApkRebuilder {
      * old signature.
      */
     private static ManifestPatcher.Result rebuild(File in,File out,byte[] bridge,boolean touch,boolean runtimeRepair,int minimumTarget,boolean experimental,byte[] lowAddressLibrary,byte[] glesShim,boolean fullScreen,byte[][] cheats)throws IOException {
+        return rebuild(in,out,bridge,touch,runtimeRepair,minimumTarget,experimental,lowAddressLibrary,glesShim,fullScreen,cheats,false);
+    }
+    private static ManifestPatcher.Result rebuild(File in,File out,byte[] bridge,boolean touch,boolean runtimeRepair,int minimumTarget,boolean experimental,byte[] lowAddressLibrary,byte[] glesShim,boolean fullScreen,byte[][] cheats,boolean controlsHidden)throws IOException {
         boolean lowAddress=lowAddressLibrary!=null;
         try (ZipFile zip = new ZipFile(in)) {
             ZipEntry manifestEntry=zip.getEntry("AndroidManifest.xml");
@@ -184,7 +193,7 @@ public final class ApkRebuilder {
                 wideLine=(wideLine==null?"":wideLine+"\n")+line;
             }
             boolean cheatMenu=cheats!=null&&touchHooked;
-            if(cheats!=null)wideLine=(wideLine==null?"":wideLine+"\n")+(cheatMenu?"Cheat menu: added (Cheats button at the top right of the touch controls).":"Cheat menu: not added, because the touch controls couldn't be attached to this game.");
+            if(cheats!=null)wideLine=(wideLine==null?"":wideLine+"\n")+(cheatMenu?"Cheat menu: added (Cheats in the menu that Back opens in the game).":"Cheat menu: not added, because the touch controls couldn't be attached to this game.");
             if(wideLine!=null)result.compatibilityReport+=(result.compatibilityReport.isEmpty()?"":"\n")+wideLine;
             if(!nativeWarnings.isEmpty())result.compatibilityReport+=(result.compatibilityReport.isEmpty()?"":"\n\n")+nativeWarnings;
             byte[] buffer=new byte[65536];
@@ -192,7 +201,7 @@ public final class ApkRebuilder {
                 Enumeration<? extends ZipEntry> entries=zip.entries();
                 while(entries.hasMoreElements()){
                     ZipEntry entry=entries.nextElement();String name=entry.getName();
-                    if(isOldSignature(name)||entry.isDirectory()||name.equals(ConversionRecord.ENTRY)||(name.equals(CHEAT_MARKER)&&!cheatMenu)||name.endsWith("/"+CHEAT_LIBRARY))continue;
+                    if(isOldSignature(name)||entry.isDirectory()||name.equals(ConversionRecord.ENTRY)||(name.equals(CHEAT_MARKER)&&!cheatMenu)||(name.equals(HIDDEN_MARKER)&&!(controlsHidden&&touchHooked))||name.endsWith("/"+CHEAT_LIBRARY))continue;
                     byte[] replacement=name.equals("AndroidManifest.xml")?result.manifest:replacements.get(name);
                     ZipEntry target=new ZipEntry(name);target.setTime(entry.getTime());
                     if(entry.getMethod()==ZipEntry.STORED){
@@ -213,6 +222,7 @@ public final class ApkRebuilder {
                     target.setSize(added.getValue().length);target.setCompressedSize(added.getValue().length);target.setCrc(crc.getValue());
                     output.putNextEntry(target);output.write(added.getValue());output.closeEntry();
                 }
+                if(controlsHidden&&touchHooked&&zip.getEntry(HIDDEN_MARKER)==null){output.putNextEntry(new ZipEntry(HIDDEN_MARKER));output.write(new byte[]{'1'});output.closeEntry();}
                 if(cheatMenu&&zip.getEntry(CHEAT_MARKER)==null){output.putNextEntry(new ZipEntry(CHEAT_MARKER));output.write(new byte[]{'1'});output.closeEntry();}
                 if(cheatMenu)for(java.util.Map.Entry<String,byte[]> lib:cheatLibraries(zip,cheats[0],cheats[1]).entrySet()){
                     ZipEntry target=new ZipEntry(lib.getKey());target.setMethod(ZipEntry.STORED);CRC32 crc=new CRC32();crc.update(lib.getValue());

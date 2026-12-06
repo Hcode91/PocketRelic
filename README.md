@@ -111,7 +111,13 @@ editions. Games not listed may work too; they just haven't been tested yet.
 
 A physical Bluetooth controller works best. Converted games can also get an on-screen pad laid
 out like the OUYA controller: two analogue sticks, d-pad, O/U/Y/A, L1/L2, R1/R2 and Menu.
-**Hide pad** hides it; **Input** chooses how it reaches the game:
+Press your phone's **Back** button in the game for PocketRelic's menu, which slides out from
+the left: **Hide touch controls** removes everything PocketRelic draws over the game (the game
+remembers it), **Back (to the game)** sends Back to the game itself, and **Input mode** chooses
+how the pad reaches the game. A controller's own B or Back button still goes straight to the game.
+To start a game with nothing over it, tick **Start with the touch controls hidden** when converting.
+
+Input modes:
 
 - **Auto** uses the game engine's own input route where PocketRelic knows one (OUYA Unity,
   GameMaker, Unreal Engine 3, Adobe AIR, Marmalade), otherwise the virtual controller.
@@ -145,7 +151,7 @@ More: [touch controls](docs/touch-controls.md).
   file. Long-press the game and choose **Add OBB data file (Shizuku)** to copy it into
   `Android/obb/<package>/`, which Android 13+ otherwise blocks.
 - **Cheat menu (opt-in):** tick **Cheat menu (single-player games)** when converting a game
-  to add a **Cheats** button to its touch controls. Like Cheat Engine, it searches the game's own
+  to add **Cheats** to its in-game menu (press Back in the game). Like Cheat Engine, it searches the game's own
   memory for a value (exact, or unknown and narrowed by increased/decreased), then edits or
   freezes it, and saves cheats per game. No root: it only reads the game's own process. Meant for
   offline single-player play; don't use it on purchases or paid content.
