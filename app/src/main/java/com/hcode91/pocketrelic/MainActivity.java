@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
      */
     public static final String ACTION_LAUNCH_GAME = "com.hcode91.pocket.LAUNCH_GAME";
     private static final String OUYA_GAME = "tv.ouya.intent.category.GAME";
-    private static final int PICK_APK = 1, PICK_OBB = 2, SAVE_LOG = 3, EXPORT_APK = 4, WP_INSTALL = 30, WP_LAUNCH = 31, WP_UNINSTALL = 32;
+    private static final int PICK_APK = 1, PICK_OBB = 2, SAVE_LOG = 3, EXPORT_APK = 4, BACKUP_SAVES = 5, RESTORE_SAVES = 6, WP_INSTALL = 30, WP_LAUNCH = 31, WP_UNINSTALL = 32;
     private WinPhone.Game wpRunning;
     private String obbFor;
 
@@ -569,15 +569,18 @@ public class MainActivity extends Activity {
 
     /**
      * The long-press menu for a game. Windows Phone: play (with or without logging), achievements,
-     * exporting logs, removing it, reporting a problem. OUYA: play, app info, uninstall, the
-     * GameMaker engine, capturing a log, adding an OBB (Shizuku), saving its game log, reporting, exporting its APK.
+     * exporting logs, removing it, reporting a problem, backing up and restoring saves. OUYA: play, app info, uninstall, the
+     * GameMaker engine, capturing a log, adding an OBB (Shizuku), saving its game log, reporting, exporting its APK, backing up and restoring its saves.
      */
     private void gameOptions(Game g) {
         if (g.wp != null) {
             new AlertDialog.Builder(this)
                     .setTitle(g.label)
-                    .setItems(new String[] { "Play", "Play with logging", "Achievements", "Export Windows Phone logs", "Remove", "Report a problem" }, (d, which) -> {
+                    .setItems(new String[] { "Play", "Play with logging", "Achievements", "Export Windows Phone logs", "Remove", "Report a problem",
+                            "Back up saves", "Restore saves" }, (d, which) -> {
                         if (which == 0) launch(g);
+                        else if (which == 6) WinPhone.backupSaves(this, g.wp);
+                        else if (which == 7) WinPhone.restoreSaves(this, g.wp);
                         else if (which == 5) GameLogSave.report(this, g.label.toString(), "Windows Phone " + g.wp.productId);
                         else if (which == 1) { wpRunning = g.wp; WinPhone.launch(this, g.wp, true, WP_LAUNCH); }
                         else if (which == 2) WinPhone.achievements(this, g.wp);
@@ -594,8 +597,10 @@ public class MainActivity extends Activity {
                 .setTitle(g.label)
                 .setItems(new String[] { "Play", "App info", "Uninstall", "Engine test (developer)",
                         "Play with GameMaker engine + touch (beta)", "Capture log + export APK", "Add OBB data file (Shizuku)",
-                        "Save game log", "Report a problem", "Export APK" }, (d, which) -> {
+                        "Save game log", "Report a problem", "Export APK", "Back up saves", "Restore saves" }, (d, which) -> {
                     if (which == 0) launch(g);
+                    else if (which == 10) { savesFor = g.pkg; savesLabel = g.label.toString(); SaveTransfer.chooseBackup(this, savesLabel, BACKUP_SAVES); }
+                    else if (which == 11) { savesFor = g.pkg; savesLabel = g.label.toString(); SaveTransfer.chooseRestore(this, RESTORE_SAVES); }
                     else if (which == 9) { exportFor = g.pkg; ApkExport.choose(this, g.pkg, g.label.toString(), EXPORT_APK); }
                     else if (which == 7) { logFor = g.pkg; GameLogSave.choose(this, g.pkg, g.label.toString(), SAVE_LOG); }
                     else if (which == 8) GameLogSave.report(this, g.label.toString(), g.pkg);
@@ -712,6 +717,10 @@ public class MainActivity extends Activity {
             GameLogSave.write(this, logFor, data.getData());
         if (requestCode == EXPORT_APK && resultCode == RESULT_OK && data != null && data.getData() != null && exportFor != null)
             ApkExport.write(this, exportFor, data.getData());
+        if (requestCode == BACKUP_SAVES && resultCode == RESULT_OK && data != null && data.getData() != null && savesFor != null)
+            SaveTransfer.backup(this, savesFor, data.getData());
+        if (requestCode == RESTORE_SAVES && resultCode == RESULT_OK && data != null && data.getData() != null && savesFor != null)
+            SaveTransfer.confirmRestore(this, savesFor, savesLabel, data.getData());
         if (requestCode == WP_INSTALL || requestCode == WP_UNINSTALL) loadGames();
         if (requestCode == WP_LAUNCH) { WinPhone.logResult(this, wpRunning, resultCode, data); wpRunning = null; loadGames(); }
     }
@@ -721,6 +730,8 @@ public class MainActivity extends Activity {
     private String logFor;
     /** The game whose APK is being exported, while the save location is being chosen. */
     private String exportFor;
+    /** The game whose saves are being backed up or restored, while the file is being chosen. */
+    private String savesFor, savesLabel;
 
     private void pickObb(Game g) {
         obbFor = g.pkg;

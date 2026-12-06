@@ -8,6 +8,10 @@ here before tagging it (see *Releases* in the README).
 - **Export APK** in a converted game's long-press menu saves the converted `.apk` as a file, with
   no Shizuku. It installs by itself, without PocketRelic, so it can be kept as a backup or put on
   another phone. Windows Phone games aren't included: they run inside PocketRelic.
+- **Back up saves** and **Restore saves** in a game's long-press menu, for OUYA and Windows Phone
+  games: the saves go into a `.zip` you can keep or restore on another phone. OUYA games added
+  before this version need adding again from their original `.apk` first (their saves are kept).
+  Windows Phone achievements aren't part of the backup.
 - Test builds from main are named after the last release (for example `0.2.1-dev.12`).
 
 ## 0.2.1

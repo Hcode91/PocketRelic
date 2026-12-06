@@ -46,7 +46,14 @@ controller works best; see *Controls* below for the on-screen pad.
 <img src="docs/screenshots/1-play.png" width="300" alt="PLAY with OUYA and Windows Phone games">
 
 **4. Game options.** Long-press an OUYA game for **App info**, **Uninstall**, the beta
-**GameMaker engine**, **Capture log + export APK** (for bug reports) and **Add OBB data file**.
+**GameMaker engine**, **Capture log + export APK** (for bug reports), **Add OBB data file**,
+**Export APK**, and **Back up saves** / **Restore saves**.
+
+**Moving saves to another phone.** Long-press the game, choose **Back up saves** and save the
+`.zip` somewhere you can reach from the other phone (Google Drive, a USB cable, and so on). On the
+other phone, add the same game, then long-press it and choose **Restore
+saves** with that `.zip`. Restoring replaces the game's current saves. Games added before save
+backups existed need adding again from their original `.apk` first; adding it again keeps its saves.
 
 <img src="docs/screenshots/3-game-options.png" width="400" alt="An OUYA game's options">
 
@@ -69,8 +76,9 @@ copy-protected can be installed (not `.appx`, and not encrypted Store packages).
    under **PLAY** with its tile and a *Windows Phone* badge.
 3. Tap it to play. In the game, the **☰** button at the top left has **Back** (the phone's Back
    button, for gesture navigation) and **Quit** (tap twice), which lets the game close properly.
-4. Long-press the game for **Play with logging**, **Achievements**, **Export Windows Phone logs**
-   and **Remove** (which also deletes its saves). **MANAGE → Windows Phone achievements** lists
+4. Long-press the game for **Play with logging**, **Achievements**, **Export Windows Phone logs**,
+   **Back up saves** / **Restore saves** (a `.zip` you can move to another phone; achievements
+   aren't included) and **Remove** (which also deletes its saves). **MANAGE → Windows Phone achievements** lists
    every game's unlocks and gamerscore.
 5. If a game doesn't start, run it once with **Play with logging**, then **Export Windows Phone
    logs**: the `.zip` has everything needed for a bug report.
