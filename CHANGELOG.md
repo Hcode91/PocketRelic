@@ -3,6 +3,24 @@
 Each release's section becomes its notes on the releases page. Add the next version's section
 here before tagging it (see *Releases* in the README).
 
+## 0.2.3
+
+**In-game menu**
+- Press your phone's **Back** button in a converted OUYA game for PocketRelic's menu, which
+  slides out from the left. It has:
+  - **Hide touch controls** / **Show touch controls**. Hidden means nothing of PocketRelic's is
+    left over the game, not even a button. Each game remembers the choice.
+  - **Input mode** (moved here from the old **Input** button).
+  - **Cheats**, for games converted with the cheat menu (moved here from the **Cheats** button).
+  - **Back (to the game)**, for games that use Back themselves, for example to pause.
+  - **Quit game**, which asks first.
+  - **Close menu**. Back closes it too.
+- The **Hide pad**, **Input** and **Cheats** buttons are no longer drawn over the game.
+- A controller's own B or Back button still goes straight to the game.
+- **Start with the touch controls hidden** when converting a game, for playing with a controller.
+- Games added before this version need adding again from their original `.apk` to get the menu.
+  Adding a game again keeps its saves.
+
 ## 0.2.2
 
 **Save backups**

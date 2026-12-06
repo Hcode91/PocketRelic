@@ -70,6 +70,7 @@ public final class TouchControls extends FrameLayout {
             TouchControls controls=new TouchControls(activity);
             activity.addContentView(controls,new ViewGroup.LayoutParams(-1,-1));
             installed.put(activity,new WeakReference<>(controls));
+            try{hookBack(activity);}catch(RuntimeException error){Log.e("PocketRelicControls","Back menu unavailable",error);}
         }catch(Exception|LinkageError error){Log.e("PocketRelicControls","Touch controller unavailable",error);
             Toast.makeText(activity,"Touch controller could not start. See PocketRelicControls log.",Toast.LENGTH_LONG).show();}
     }
@@ -80,8 +81,8 @@ public final class TouchControls extends FrameLayout {
     }
     /**
      * The on-screen pad: the left stick (and the right one for analog games), the D-pad, O/U/Y/A,
-     * L1/L2/R1/R2, Select/Start and the menu button, plus Hide pad, Input (the input mode) and, when
-     * enabled, Cheats. Input goes to the game the best way it supports: the engine's own input
+     * L1/L2/R1/R2, Select/Start and the menu button. Back opens PocketRelic's own menu: hide or show
+     * the controls, the input mode and, when enabled, Cheats. Input goes to the game the best way it supports: the engine's own input
      * (Unity, Marmalade, GameMaker...) when detected, otherwise Android gamepad or key events.
      */
     private TouchControls(final Activity activity)throws Exception{
@@ -136,32 +137,140 @@ public final class TouchControls extends FrameLayout {
         ((GradientDrawable)menu.getBackground()).setCornerRadius(size(26));
         FrameLayout.LayoutParams menuLayout=new FrameLayout.LayoutParams(size(64),size(44),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         menuLayout.setMargins(0,0,0,size(18));panels.add(menu);addView(menu,menuLayout);
-        Button toggle=new Button(activity);toggle.setText("Hide pad");toggle.setAllCaps(false);toggle.setTextSize(11);
-        toggle.setFocusable(false);toggle.setFocusableInTouchMode(false);
-        FrameLayout.LayoutParams toggleLayout=new FrameLayout.LayoutParams(dp(92),dp(44),Gravity.TOP|Gravity.LEFT);
-        toggleLayout.setMargins(dp(8),dp(8),0,0);addView(toggle,toggleLayout);
-        Button input=new Button(activity);input.setText("Input");input.setAllCaps(false);input.setTextSize(11);
-        input.setFocusable(false);input.setFocusableInTouchMode(false);
-        FrameLayout.LayoutParams inputLayout=new FrameLayout.LayoutParams(dp(78),dp(44),Gravity.TOP|Gravity.LEFT);
-        inputLayout.setMargins(dp(106),dp(8),0,0);addView(input,inputLayout);
-        input.setOnClickListener(v->{
-            releasePad();
-            String[] options=new String[]{nativeSink instanceof LegacyOuyaPadSink?"Auto (legacy OUYA JSON)":nativeSink instanceof GameMakerPadSink?"Auto (GameMaker controller)":nativeSink instanceof Ue3PadSink?"Auto (Unreal Engine 3 controller)":nativeSink instanceof AirPadSink?"Auto (Adobe AIR controller)":nativeSink instanceof MarmaladePadSink?"Auto (Marmalade keys)":nativeSink==null?"Auto (virtual controller via Shizuku)":"Auto (OUYA native)","Android gamepad","Keyboard","Virtual controller (Shizuku)"};
-            new android.app.AlertDialog.Builder(activity).setTitle("Game input mode").setItems(options,(dialog,which)->{
-                releasePad();usable=true;
-                try{pad=createPad(activity,which);}catch(Exception error){usable=false;Log.e("PocketRelicControls","Input mode unavailable",error);return;}
-                activity.getSharedPreferences("pocketouya_touch_settings_v1",Activity.MODE_PRIVATE).edit().putInt("mode",which).apply();
-                Toast.makeText(activity,"Input: "+options[which],Toast.LENGTH_SHORT).show();
-            }).show();
-        });
-        if(CheatMenu.enabled(activity)){
-            Button cheat=new Button(activity);cheat.setText("Cheats");cheat.setAllCaps(false);cheat.setTextSize(11);
-            cheat.setFocusable(false);cheat.setFocusableInTouchMode(false);
-            FrameLayout.LayoutParams cheatLayout=new FrameLayout.LayoutParams(dp(82),dp(44),Gravity.TOP|Gravity.RIGHT);
-            cheatLayout.setMargins(0,dp(8),dp(8),0);addView(cheat,cheatLayout);
-            cheat.setOnClickListener(v->{releasePad();CheatMenu.open(activity);});
+        // PocketRelic's own options live in a menu that Back slides out from the left, so nothing
+        // of ours stays on the screen when the pad is hidden.
+        this.activity=activity;this.settings=settings;
+        shown=settings.getBoolean("shown",!hiddenByDefault(activity));
+        for(View panel:panels)panel.setVisibility(shown?View.VISIBLE:View.GONE);
+        buildMenu(activity);
+    }
+    /** Marker asset added at conversion when "Start with the touch controls hidden" was ticked. */
+    static final String HIDDEN_MARKER="pocketouya/controls_hidden";
+    private static boolean hiddenByDefault(Activity activity){
+        try{activity.getAssets().open(HIDDEN_MARKER).close();return true;}catch(Exception absent){return false;}
+    }
+    private Activity activity;
+    private android.content.SharedPreferences settings;
+    private View scrim;private LinearLayout menu;private Button showHide;private boolean menuOpen;
+    private void buildMenu(final Activity activity){
+        scrim=new View(activity);scrim.setBackgroundColor(0x99000000);scrim.setVisibility(View.GONE);
+        scrim.setOnClickListener(v->closeMenu());
+        addView(scrim,new FrameLayout.LayoutParams(-1,-1));
+        menu=new LinearLayout(activity);menu.setOrientation(LinearLayout.VERTICAL);
+        menu.setBackgroundColor(0xf0202020);menu.setPadding(dp(12),dp(16),dp(12),dp(16));
+        menu.setClickable(true);menu.setVisibility(View.GONE);
+        TextView title=new TextView(activity);title.setText("PocketRelic");title.setTextColor(Color.WHITE);title.setTextSize(18);
+        title.setPadding(dp(4),0,0,dp(12));menu.addView(title);
+        showHide=menuItem(shown?"Hide touch controls":"Show touch controls",v->{setShown(!shown);closeMenu();});
+        menuItem("Input mode…",v->{closeMenu();chooseInput();});
+        if(CheatMenu.enabled(activity))menuItem("Cheats…",v->{closeMenu();releasePad();CheatMenu.open(activity);});
+        menuItem("Back (to the game)",v->{closeMenu();sendBackToGame();});
+        menuItem("Quit game",v->{closeMenu();quitGame();});
+        menuItem("Close menu",v->closeMenu());
+        TextView tip=new TextView(activity);tip.setTextColor(0xffaaaaaa);tip.setTextSize(12);tip.setPadding(dp(4),dp(12),0,0);
+        tip.setText("Back opens and closes this menu. A controller's own B or Back button still goes to the game.");
+        menu.addView(tip);
+        ScrollView scroll=new ScrollView(activity);scroll.addView(menu);
+        scroll.setVisibility(View.GONE);scroll.setBackgroundColor(0xf0202020);
+        FrameLayout.LayoutParams layout=new FrameLayout.LayoutParams(dp(260),-1,Gravity.LEFT);
+        addView(scroll,layout);menuHolder=scroll;
+    }
+    private View menuHolder;
+    private Button menuItem(String text,View.OnClickListener click){
+        Button item=new Button(activity);item.setText(text);item.setAllCaps(false);item.setTextSize(14);
+        item.setFocusable(false);item.setFocusableInTouchMode(false);item.setOnClickListener(click);
+        menu.addView(item,new LinearLayout.LayoutParams(-1,-2));return item;
+    }
+    private void setShown(boolean value){
+        releasePad();shown=value;
+        for(View panel:panels)panel.setVisibility(shown?View.VISIBLE:View.GONE);
+        showHide.setText(shown?"Hide touch controls":"Show touch controls");
+        settings.edit().putBoolean("shown",shown).apply();
+    }
+    private void openMenu(){
+        if(menuOpen)return;menuOpen=true;releasePad();
+        menu.setVisibility(View.VISIBLE);menuHolder.setVisibility(View.VISIBLE);scrim.setVisibility(View.VISIBLE);
+        menuHolder.setTranslationX(-dp(260));menuHolder.animate().translationX(0).setDuration(180).start();
+        scrim.setAlpha(0f);scrim.animate().alpha(1f).setDuration(180).start();
+    }
+    private void closeMenu(){
+        if(!menuOpen)return;menuOpen=false;
+        menuHolder.animate().translationX(-dp(260)).setDuration(150).withEndAction(()->{if(!menuOpen){menuHolder.setVisibility(View.GONE);scrim.setVisibility(View.GONE);}}).start();
+        scrim.animate().alpha(0f).setDuration(150).start();
+    }
+    private void toggleMenu(){if(menuOpen)closeMenu();else openMenu();}
+    private boolean forwardingBack;
+    /** A Back press for the game itself, as if PocketRelic weren't listening. */
+    private void sendBackToGame(){
+        Window.Callback callback=activity.getWindow().getCallback();
+        long now=android.os.SystemClock.uptimeMillis();
+        forwardingBack=true;
+        try{
+            KeyEvent down=new KeyEvent(now,now,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BACK,0);
+            KeyEvent up=new KeyEvent(now,now,KeyEvent.ACTION_UP,KeyEvent.KEYCODE_BACK,0);
+            if(!callback.dispatchKeyEvent(down)|!callback.dispatchKeyEvent(up))activity.onBackPressed();
+        }catch(RuntimeException error){Log.e("PocketRelicControls","Unable to pass Back to the game",error);}
+        finally{forwardingBack=false;}
+    }
+    /** Ends the game after asking: every screen closed, then the process, as OUYA games often keep running otherwise. */
+    private void quitGame(){
+        releasePad();
+        new android.app.AlertDialog.Builder(activity).setTitle("Quit the game?").setMessage("Anything not saved by the game is lost.")
+            .setPositiveButton("Quit",(dialog,which)->{
+                try{activity.finishAffinity();}catch(RuntimeException error){activity.finish();}
+                // its own handler: closing the screen detaches the controls, which clears theirs
+                new Handler(Looper.getMainLooper()).postDelayed(()->android.os.Process.killProcess(android.os.Process.myPid()),400);
+            }).setNegativeButton("Cancel",null).show();
+    }
+    private void chooseInput(){
+        releasePad();
+        String[] options=new String[]{nativeSink instanceof LegacyOuyaPadSink?"Auto (legacy OUYA JSON)":nativeSink instanceof GameMakerPadSink?"Auto (GameMaker controller)":nativeSink instanceof Ue3PadSink?"Auto (Unreal Engine 3 controller)":nativeSink instanceof AirPadSink?"Auto (Adobe AIR controller)":nativeSink instanceof MarmaladePadSink?"Auto (Marmalade keys)":nativeSink==null?"Auto (virtual controller via Shizuku)":"Auto (OUYA native)","Android gamepad","Keyboard","Virtual controller (Shizuku)"};
+        new android.app.AlertDialog.Builder(activity).setTitle("Game input mode").setItems(options,(dialog,which)->{
+            releasePad();usable=true;
+            try{pad=createPad(activity,which);}catch(Exception error){usable=false;Log.e("PocketRelicControls","Input mode unavailable",error);return;}
+            settings.edit().putInt("mode",which).apply();
+            Toast.makeText(activity,"Input: "+options[which],Toast.LENGTH_SHORT).show();
+        }).show();
+    }
+    /**
+     * Back from the phone (navigation bar or gesture) opens and closes the menu. Back from a
+     * controller, or the Back Android makes from a controller's B button (a fallback), still goes
+     * to the game, as do presses made while the menu passes one on.
+     */
+    boolean onBackKey(KeyEvent event){
+        if(forwardingBack||event.getKeyCode()!=KeyEvent.KEYCODE_BACK)return false;
+        if((event.getFlags()&KeyEvent.FLAG_FALLBACK)!=0)return false;
+        int source=event.getSource();
+        if((source&InputDevice.SOURCE_GAMEPAD)==InputDevice.SOURCE_GAMEPAD||(source&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK)return false;
+        if(getParent()==null)return false;
+        if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled())toggleMenu();
+        return true;
+    }
+    /** Wraps the activity's window callback once so Back reaches the controls first. */
+    private static void hookBack(final Activity activity){
+        final Window window=activity.getWindow();
+        final Window.Callback original=window.getCallback();
+        if(original==null||java.lang.reflect.Proxy.isProxyClass(original.getClass())&&java.lang.reflect.Proxy.getInvocationHandler(original) instanceof BackHook)return;
+        window.setCallback((Window.Callback)java.lang.reflect.Proxy.newProxyInstance(Window.Callback.class.getClassLoader(),new Class<?>[]{Window.Callback.class},new BackHook(activity,original)));
+    }
+    private static final class BackHook implements java.lang.reflect.InvocationHandler {
+        final WeakReference<Activity> activity;final Window.Callback original;
+        BackHook(Activity activity,Window.Callback original){this.activity=new WeakReference<>(activity);this.original=original;}
+        public Object invoke(Object proxy,java.lang.reflect.Method method,Object[] args)throws Throwable{
+            if(method.getName().equals("dispatchKeyEvent")&&args!=null&&args.length==1&&args[0] instanceof KeyEvent){
+                Activity current=activity.get();
+                WeakReference<TouchControls> entry=current==null?null:installed.get(current);
+                TouchControls controls=entry==null?null:entry.get();
+                try{if(controls!=null&&controls.onBackKey((KeyEvent)args[0]))return true;}
+                catch(RuntimeException error){Log.e("PocketRelicControls","Back menu failed",error);}
+            }
+            if(method.getDeclaringClass()==Object.class){
+                if(method.getName().equals("equals"))return proxy==args[0];
+                if(method.getName().equals("hashCode"))return System.identityHashCode(proxy);
+                if(method.getName().equals("toString"))return "PocketRelic back hook for "+original;
+            }
+            try{return method.invoke(original,args);}catch(java.lang.reflect.InvocationTargetException error){throw error.getCause();}
         }
-        toggle.setOnClickListener(v->{releasePad();shown=!shown;for(View panel:panels)panel.setVisibility(shown?View.VISIBLE:View.GONE);toggle.setText(shown?"Hide pad":"Show pad");});
     }
     /**
      * The route pad input takes, by mode: 3 a virtual controller device through Shizuku; 0
@@ -283,5 +392,7 @@ public final class TouchControls extends FrameLayout {
     }
     private void releasePad(){handler.removeCallbacksAndMessages(null);if(leftStick!=null)leftStick.resetPointer();if(rightStick!=null)rightStick.resetPointer();try{pad.releaseAll();}catch(RuntimeException error){Log.e("PocketRelicControls","Unable to release virtual controller",error);}}
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(!focused)releasePad();}
+    // The menu is the only part of the overlay that takes touches when the controls are hidden;
+    // the rest of the screen goes to the game.
     @Override protected void onDetachedFromWindow(){releasePad();super.onDetachedFromWindow();}
 }

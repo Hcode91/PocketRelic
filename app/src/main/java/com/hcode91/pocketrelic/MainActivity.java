@@ -877,6 +877,12 @@ public class MainActivity extends Activity {
         wideInfo.setText("Android shows old games no wider than 1.86:1, with black bars at the sides of a modern phone. Tick to let this game fill the screen. "
                 + "This also fixes taps landing off-target in games such as N.O.V.A. 3. Leave it off if the game looks stretched or its menus sit in the wrong place.\n");
         content.addView(wideInfo);
+        android.widget.CheckBox hidden=new android.widget.CheckBox(this);
+        hidden.setText("Start with the touch controls hidden");
+        hidden.setChecked(false);content.addView(hidden);
+        TextView hiddenInfo=new TextView(this);
+        hiddenInfo.setText("For playing with a real controller: nothing of PocketRelic's is drawn over the game. Press your phone's Back button in the game for PocketRelic's menu, where you can show the controls again.\n");
+        content.addView(hiddenInfo);
         android.widget.CheckBox cheat=new android.widget.CheckBox(this);
         cheat.setText("Cheat menu (single-player games)");
         cheat.setChecked(false);content.addView(cheat);
@@ -901,7 +907,7 @@ public class MainActivity extends Activity {
         explanation.setText(common+details);content.addView(explanation);
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(content);
         new AlertDialog.Builder(this).setTitle(runtimeRepair?"Startup repairs":"Conversion options").setView(scroll)
-            .setPositiveButton("Inspect and convert",(dialog,which)->importApk(uri,runtimeRepair,false,keep.isChecked(),low.isChecked(),wide.isChecked(),cheat.isChecked()))
+            .setPositiveButton("Inspect and convert",(dialog,which)->importApk(uri,runtimeRepair,false,keep.isChecked(),low.isChecked(),wide.isChecked(),cheat.isChecked(),hidden.isChecked()))
             .setNegativeButton("Cancel",null).show();
     }
     /** First ARM native library in the APK that declares text relocations, or null. */
@@ -958,6 +964,9 @@ public class MainActivity extends Activity {
      * there is one, and installs it.
      */
     private void importApk(Uri uri, boolean runtimeRepair, boolean experimental, boolean keepTarget, boolean lowAddress, boolean fullScreen, boolean cheats) {
+        importApk(uri,runtimeRepair,experimental,keepTarget,lowAddress,fullScreen,cheats,false);
+    }
+    private void importApk(Uri uri, boolean runtimeRepair, boolean experimental, boolean keepTarget, boolean lowAddress, boolean fullScreen, boolean cheats, boolean controlsHidden) {
         showProgress("Copying the game…");
         new Thread(() -> {
             File dir = new File(getCacheDir(), "import-"+java.util.UUID.randomUUID());
@@ -986,7 +995,7 @@ public class MainActivity extends Activity {
                     try(java.io.InputStream input=getResources().openRawResource(R.raw.pocketouya_cheatmem_v7a)){cheat32=ApkRebuilder.readAll(input);}
                     try(java.io.InputStream input=getResources().openRawResource(R.raw.pocketouya_cheatmem_arm64)){cheat64=ApkRebuilder.readAll(input);}
                 }
-                ManifestPatcher.Result r = ApkRebuilder.prepareForInstall(original,patched,bridge,runtimeRepair,experimental,keepTarget?ManifestPatcher.KEEP_TARGET:ModernApkDoctor.minimumTarget(android.os.Build.VERSION.SDK_INT),lowAddressLibrary,glesShim,fullScreen,cheat32,cheat64);
+                ManifestPatcher.Result r = ApkRebuilder.prepareForInstall(original,patched,bridge,runtimeRepair,experimental,keepTarget?ManifestPatcher.KEEP_TARGET:ModernApkDoctor.minimumTarget(android.os.Build.VERSION.SDK_INT),lowAddressLibrary,glesShim,fullScreen,cheat32,cheat64,controlsHidden);
                 original.delete();
 
                 showProgress("Signing…");
