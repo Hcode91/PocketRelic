@@ -2,7 +2,9 @@ name: Android APK
 
 on:
   push:
-    branches: [main, master, feature/generic-service-fix]
+    # Every branch builds a test APK (download it from the run's page). Only main updates the
+    # public "latest" pre-release, so untested work goes on dev until it is merged.
+    branches: ['**']
     # A version tag (v0.2.0) builds a public release: see the release job at the end.
     tags: ['v*']
   workflow_dispatch:
