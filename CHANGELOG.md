@@ -3,6 +3,14 @@
 Each release's section becomes its notes on the releases page. Add the next version's section
 here before tagging it (see *Releases* in the README).
 
+## 0.2.5
+
+**Fixes**
+- Adding a game no longer fails with "error constructing MAC" on some phones (Android 10 and
+  some others). PocketRelic's built-in signing key was stored in a newer format those phones
+  can't read; it's now stored in one every Android version reads. The key itself hasn't
+  changed, so games converted before keep their saves and can be updated as normal.
+
 ## 0.2.4
 
 **Jetpack Joyride 1.8.8**
