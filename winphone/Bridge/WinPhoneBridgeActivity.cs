@@ -8,6 +8,8 @@
 //   UNINSTALL    remove a game (ApplicationInstaller.UninstallAsync), refresh games.json
 //   EXPORT_LOGS  save WPR's logs as one .zip wherever the player picks
 //   ACHIEVEMENTS open WPR's achievements page (every game, or one game with productId)
+//   BACKUP_SAVES save one game's saves (its isolated storage) as a .zip the player picks
+//   RESTORE_SAVES replace one game's saves with such a .zip
 //
 // games.json and the tile images live in PocketRelic's files/winphone folder, which the Java side
 // (WinPhone.java) reads to show Windows Phone games in the library.
@@ -52,10 +54,12 @@ namespace WPR.Platform.Android.Native
         const string Prefix = "com.hcode91.pocketrelic.winphone.";
         const string ActionInstall = Prefix + "INSTALL", ActionLaunch = Prefix + "LAUNCH",
             ActionUninstall = Prefix + "UNINSTALL", ActionExportLogs = Prefix + "EXPORT_LOGS",
-            ActionAchievements = Prefix + "ACHIEVEMENTS";
+            ActionAchievements = Prefix + "ACHIEVEMENTS", ActionBackupSaves = Prefix + "BACKUP_SAVES",
+            ActionRestoreSaves = Prefix + "RESTORE_SAVES";
         const string ExtraProduct = "productId", ExtraLogging = "logging";
         const string ExtraOutcome = "outcome", ExtraDetail = "detail";
-        const int RequestSaveLogs = 4401;
+        const int RequestSaveLogs = 4401, RequestBackupSaves = 4402, RequestRestoreSaves = 4403;
+        const string SavesHeader = "pocketrelic-saves.json";
         const string Tag = "PocketRelicWinPhone";
 
         /// <summary>Work is over; finish as soon as no WPR dialog is covering this window.</summary>
@@ -100,6 +104,10 @@ namespace WPR.Platform.Android.Native
                     break;
                 case ActionAchievements:
                     OpenAchievements();
+                    break;
+                case ActionBackupSaves:
+                case ActionRestoreSaves:
+                    PickSavesFile(action == ActionBackupSaves);
                     break;
                 default:
                     WriteIndex();
@@ -232,6 +240,143 @@ namespace WPR.Platform.Android.Native
                 Log.Error(LogCategory.AppList, $"[pocketouya] uninstall failed for {app.Name}:\n{ex}");
                 WpDialogs.Error(this, "remove failed", ex.Message);
                 Complete(Result.Canceled, "Remove failed", ex.Message);
+            }
+        }
+
+        // ------------------------------------------------------------------- saves
+        //
+        // A game's saves are its per-game isolated storage, <DataStore>/IsolatedStore/<ProductId>/
+        // (AppFiles, and the local folder of a WP8 title). The .zip holds pocketrelic-saves.json
+        // and store/<files>. A restore unpacks to a temporary folder first, so a broken file leaves
+        // the saves as they were, then clears the game's data the way "remove" does (which also
+        // stops the old shared store being copied in again) and moves the backup into place.
+        // Achievements are kept in WPR's database, not here, and are not part of a backup.
+
+        void PickSavesFile(bool backup)
+        {
+            WprApplication? app = Find(_ProductId);
+            if (app == null) { Complete(Result.Canceled, "Not installed", null); return; }
+            Intent pick = new Intent(backup ? Intent.ActionCreateDocument : Intent.ActionOpenDocument);
+            pick.AddCategory(Intent.CategoryOpenable);
+            if (backup)
+            {
+                pick.SetType("application/zip");
+                string name = new string((app.Name ?? "game").Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
+                pick.PutExtra(Intent.ExtraTitle, $"{(name.Length == 0 ? "game" : name)}-saves-{DateTime.Now:yyyyMMdd-HHmm}.zip");
+            }
+            else pick.SetType("*/*");
+            StartActivityForResult(pick, backup ? RequestBackupSaves : RequestRestoreSaves);
+        }
+
+        /// <summary>Shows a message on the UI thread, then runs done when it is closed.</summary>
+        void Tell(string title, string message, Action done)
+        {
+            RunOnUiThread(() =>
+            {
+                if (IsFinishing || IsDestroyed) { done(); return; }
+                AlertDialog dialog = new AlertDialog.Builder(this)!
+                    .SetTitle(title)!
+                    .SetMessage(message)!
+                    .SetPositiveButton("OK", (IDialogInterfaceOnClickListener?)null)!
+                    .Create()!;
+                dialog.DismissEvent += (_, _) => done();
+                dialog.Show();
+            });
+        }
+
+        static string StoresRoot() => Configuration.Current!.DataPath("IsolatedStore");
+
+        void BackupSaves(global::Android.Net.Uri target)
+        {
+            try
+            {
+                WprApplication app = Find(_ProductId) ?? throw new IOException("The game is no longer installed.");
+                string folder = System.IO.Path.Combine(StoresRoot(), app.ProductId);
+                int files = 0;
+                using (Stream? output = ContentResolver!.OpenOutputStream(target, "wt"))
+                {
+                    if (output == null) throw new IOException("Could not open the chosen file.");
+                    using ZipArchive zip = new ZipArchive(output, ZipArchiveMode.Create);
+                    AddText(zip, SavesHeader, JsonConvert.SerializeObject(new Dictionary<string, object>
+                    {
+                        ["format"] = 1, ["kind"] = "winphone", ["productId"] = app.ProductId,
+                        ["name"] = app.Name ?? "", ["created"] = DateTimeOffset.Now.ToUnixTimeMilliseconds(),
+                    }));
+                    if (Directory.Exists(folder))
+                        foreach (string f in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+                        {
+                            AddFile(zip, f, "store/" + System.IO.Path.GetRelativePath(folder, f).Replace('\\', '/'));
+                            files++;
+                        }
+                }
+                Tell("saves backed up", $"Saved {files} file{(files == 1 ? "" : "s")}. To use them on another phone, add the same game there and choose Restore saves.",
+                    () => Complete(Result.Ok, "Saves backed up", null));
+            }
+            catch (Exception ex)
+            {
+                global::Android.Util.Log.Error(Tag, $"Save backup failed: {ex}");
+                try { global::Android.Provider.DocumentsContract.DeleteDocument(ContentResolver!, target); } catch (Exception) { }
+                Tell("saves not backed up", ex.Message, () => Complete(Result.Canceled, "Save backup failed", ex.Message));
+            }
+        }
+
+        void RestoreSaves(global::Android.Net.Uri source)
+        {
+            string? temp = null;
+            try
+            {
+                WprApplication app = Find(_ProductId) ?? throw new IOException("The game is no longer installed.");
+                string stores = StoresRoot();
+                temp = System.IO.Path.Combine(stores, ".restore-" + SafeName(app.ProductId));
+                if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                Directory.CreateDirectory(temp);
+                string tempFull = System.IO.Path.GetFullPath(temp) + System.IO.Path.DirectorySeparatorChar;
+                bool header = false; int files = 0;
+                using (Stream? input = ContentResolver!.OpenInputStream(source))
+                {
+                    if (input == null) throw new IOException("Could not read the chosen file.");
+                    using ZipArchive zip = new ZipArchive(input, ZipArchiveMode.Read);
+                    foreach (ZipArchiveEntry e in zip.Entries)
+                    {
+                        string name = e.FullName.Replace('\\', '/');
+                        if (name == SavesHeader)
+                        {
+                            using StreamReader r = new StreamReader(e.Open());
+                            var json = JsonConvert.DeserializeObject<Dictionary<string, object>>(r.ReadToEnd());
+                            string? kind = json != null && json.TryGetValue("kind", out object? k) ? k?.ToString() : null;
+                            string? id = json != null && json.TryGetValue("productId", out object? p) ? p?.ToString() : null;
+                            if (kind != "winphone") throw new IOException("This backup is not of a Windows Phone game.");
+                            if (!string.Equals(id, app.ProductId, StringComparison.OrdinalIgnoreCase))
+                                throw new IOException($"This backup is for a different game ({id}).");
+                            header = true;
+                            continue;
+                        }
+                        if (!name.StartsWith("store/") || name.EndsWith("/")) continue;
+                        string target = System.IO.Path.GetFullPath(System.IO.Path.Combine(temp, name.Substring(6)));
+                        if (!target.StartsWith(tempFull, StringComparison.Ordinal)) continue;
+                        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
+                        using Stream from = e.Open();
+                        using FileStream to = File.Create(target);
+                        from.CopyTo(to);
+                        files++;
+                    }
+                }
+                if (!header) throw new IOException("This isn't a PocketRelic save backup.");
+                string installsRoot = Configuration.Current!.DataPath(WprApplication.DataStoreFolder);
+                WPR.WindowsCompability.PerGameIsolatedStorage.ClearGameData(app.ProductId, installsRoot);
+                Directory.Move(temp, System.IO.Path.Combine(stores, app.ProductId));
+                temp = null;
+                Tell("saves restored", $"Restored {files} file{(files == 1 ? "" : "s")}. Start the game to carry on.",
+                    () => Complete(Result.Ok, "Saves restored", null));
+            }
+            catch (Exception ex)
+            {
+                global::Android.Util.Log.Error(Tag, $"Save restore failed: {ex}");
+                Tell("saves not restored", ex.Message, () => Complete(Result.Canceled, "Save restore failed", ex.Message));
+            }
+            finally
+            {
+                try { if (temp != null && Directory.Exists(temp)) Directory.Delete(temp, true); } catch (Exception) { }
             }
         }
 
@@ -392,6 +537,12 @@ namespace WPR.Platform.Android.Native
                 _ = InstallResultAsync(resultCode, data);
             }
             else if (requestCode == GameLauncher.RequestGame) OnGameResult(resultCode, data);
+            else if (requestCode == RequestBackupSaves || requestCode == RequestRestoreSaves)
+            {
+                if (resultCode != Result.Ok || data?.Data == null) { Complete(Result.Canceled, "Cancelled", null); return; }
+                global::Android.Net.Uri chosen = data.Data;
+                if (requestCode == RequestBackupSaves) Task.Run(() => BackupSaves(chosen)); else Task.Run(() => RestoreSaves(chosen));
+            }
             else if (requestCode == RequestSaveLogs)
             {
                 if (resultCode == Result.Ok && data?.Data != null) SaveLogs(data.Data);

@@ -24,7 +24,8 @@ import java.util.*;
  * PocketRelic opens content://&lt;package&gt;.pocketrelic.gamelog/log to collect it. The file holds
  * the last three runs, Android's record of how the game's recent processes ended (with the crash
  * trace, for a native crash or a freeze) and what is still in Android's log buffer. Only
- * PocketRelic may read it; every other caller is refused.
+ * PocketRelic may read it; every other caller is refused. PocketRelic also backs up and
+ * restores the game's saves through call() (SaveStore).
  *
  * Nothing here may stop the game starting: every failure is swallowed.
  */
@@ -72,6 +73,16 @@ public final class GameLog extends ContentProvider {
         } catch (IOException | RuntimeException error) {
             throw new FileNotFoundException("Cannot prepare the game log: " + error);
         }
+    }
+
+    /**
+     * Save backup and restore for PocketRelic (see SaveStore). Same rule as the log: only
+     * PocketRelic may ask. A game converted before this existed answers null instead.
+     */
+    @Override public android.os.Bundle call(String method, String arg, android.os.Bundle extras) {
+        if (!SaveStore.BACKUP.equals(method) && !SaveStore.RESTORE.equals(method)) return null;
+        if (!allowed()) throw new SecurityException("Only PocketRelic can move this game's saves");
+        return SaveStore.handle(getContext(), method, extras);
     }
 
     /** Only PocketRelic (and its known readers) may read the log. */

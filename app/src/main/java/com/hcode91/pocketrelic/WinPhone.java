@@ -30,6 +30,8 @@ final class WinPhone {
     static final String ACTION_UNINSTALL = "com.hcode91.pocketrelic.winphone.UNINSTALL";
     static final String ACTION_EXPORT_LOGS = "com.hcode91.pocketrelic.winphone.EXPORT_LOGS";
     static final String ACTION_ACHIEVEMENTS = "com.hcode91.pocketrelic.winphone.ACHIEVEMENTS";
+    static final String ACTION_BACKUP_SAVES = "com.hcode91.pocketrelic.winphone.BACKUP_SAVES";
+    static final String ACTION_RESTORE_SAVES = "com.hcode91.pocketrelic.winphone.RESTORE_SAVES";
     static final String EXTRA_PRODUCT = "productId";
     static final String EXTRA_LOGGING = "logging";
     /** Set by the bridge on its result: what happened, for PocketRelic's global log. */
@@ -120,6 +122,16 @@ final class WinPhone {
         Intent i = bridge(host, ACTION_EXPORT_LOGS);
         if (game != null) i.putExtra(EXTRA_PRODUCT, game.productId);
         host.startActivity(i);
+    }
+
+    /** Saves a game's saves (its isolated storage) as a .zip wherever the player picks. */
+    static void backupSaves(Activity host, Game game) {
+        host.startActivity(bridge(host, ACTION_BACKUP_SAVES).putExtra(EXTRA_PRODUCT, game.productId));
+    }
+
+    /** Replaces a game's saves with a .zip made by backupSaves (on this phone or another). */
+    static void restoreSaves(Activity host, Game game) {
+        host.startActivity(bridge(host, ACTION_RESTORE_SAVES).putExtra(EXTRA_PRODUCT, game.productId));
     }
 
     /** WPR's achievements page: every game when game is null, else that game's list. */
