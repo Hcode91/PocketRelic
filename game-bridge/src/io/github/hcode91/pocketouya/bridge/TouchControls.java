@@ -165,6 +165,7 @@ public final class TouchControls extends FrameLayout {
         menuItem("Input mode…",v->{closeMenu();chooseInput();});
         if(CheatMenu.enabled(activity))menuItem("Cheats…",v->{closeMenu();releasePad();CheatMenu.open(activity);});
         menuItem("Back (to the game)",v->{closeMenu();sendBackToGame();});
+        menuItem("Quit game",v->{closeMenu();quitGame();});
         menuItem("Close menu",v->closeMenu());
         TextView tip=new TextView(activity);tip.setTextColor(0xffaaaaaa);tip.setTextSize(12);tip.setPadding(dp(4),dp(12),0,0);
         tip.setText("Back opens and closes this menu. A controller's own B or Back button still goes to the game.");
@@ -210,6 +211,16 @@ public final class TouchControls extends FrameLayout {
             if(!callback.dispatchKeyEvent(down)|!callback.dispatchKeyEvent(up))activity.onBackPressed();
         }catch(RuntimeException error){Log.e("PocketRelicControls","Unable to pass Back to the game",error);}
         finally{forwardingBack=false;}
+    }
+    /** Ends the game after asking: every screen closed, then the process, as OUYA games often keep running otherwise. */
+    private void quitGame(){
+        releasePad();
+        new android.app.AlertDialog.Builder(activity).setTitle("Quit the game?").setMessage("Anything not saved by the game is lost.")
+            .setPositiveButton("Quit",(dialog,which)->{
+                try{activity.finishAffinity();}catch(RuntimeException error){activity.finish();}
+                // its own handler: closing the screen detaches the controls, which clears theirs
+                new Handler(Looper.getMainLooper()).postDelayed(()->android.os.Process.killProcess(android.os.Process.myPid()),400);
+            }).setNegativeButton("Cancel",null).show();
     }
     private void chooseInput(){
         releasePad();

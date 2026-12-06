@@ -113,7 +113,7 @@ A physical Bluetooth controller works best. Converted games can also get an on-s
 out like the OUYA controller: two analogue sticks, d-pad, O/U/Y/A, L1/L2, R1/R2 and Menu.
 Press your phone's **Back** button in the game for PocketRelic's menu, which slides out from
 the left: **Hide touch controls** removes everything PocketRelic draws over the game (the game
-remembers it), **Back (to the game)** sends Back to the game itself, and **Input mode** chooses
+remembers it), **Back (to the game)** sends Back to the game itself, **Quit game** closes it, and **Input mode** chooses
 how the pad reaches the game. A controller's own B or Back button still goes straight to the game.
 To start a game with nothing over it, tick **Start with the touch controls hidden** when converting.
 
