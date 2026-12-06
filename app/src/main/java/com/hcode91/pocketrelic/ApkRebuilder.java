@@ -151,6 +151,16 @@ public final class ApkRebuilder {
                     UnityCpuStringRule.Result cpu=UnityCpuStringRule.repair(dexInput);replacements.putAll(cpu.replacements);result.compatibilityReport+="\n\n"+cpu.report;
                 }
             }
+            {
+                // Jetpack Joyride 1.8.8: update prompts off, S.A.M. offline. Matched by exact build.
+                ZipEntry jj=zip.getEntry(JetpackJoyrideOfflineRule.LIBRARY);
+                if(jj!=null&&jj.getSize()>0&&jj.getSize()<=32L*1024*1024){
+                    byte[] current=replacements.get(JetpackJoyrideOfflineRule.LIBRARY);
+                    JetpackJoyrideOfflineRule.Result jjr=JetpackJoyrideOfflineRule.apply(current!=null?current:readBounded(zip.getInputStream(jj),32*1024*1024));
+                    replacements.putAll(jjr.replacements);
+                    if(jjr.status!=CompatibilityEvidence.Status.SKIPPED)result.compatibilityReport=(result.compatibilityReport==null||result.compatibilityReport.isEmpty()?"":result.compatibilityReport+"\n")+jjr.line();
+                }
+            }
             String nativeWarnings=NativeStartupChecks.inspect(zip,replacements);
             boolean appendBridge=false,touchHooked=false,protectedDex=false;int nextDex=2;
             if(touch||lowAddress){
