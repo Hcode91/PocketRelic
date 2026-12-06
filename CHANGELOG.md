@@ -3,6 +3,13 @@
 Each release's section becomes its notes on the releases page. Add the next version's section
 here before tagging it (see *Releases* in the README).
 
+## Unreleased
+
+**Games**
+- Old Android games that download their data (.obb) on first start, such as Jetpack Joyride
+  1.8, can save it again: PocketRelic now makes the game's `Android/obb` folder before the game
+  starts. Convert the game again to get this.
+
 ## 0.2.3
 
 **In-game menu**

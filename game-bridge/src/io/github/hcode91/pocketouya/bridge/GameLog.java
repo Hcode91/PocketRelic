@@ -38,6 +38,15 @@ public final class GameLog extends ContentProvider {
 
     @Override public boolean onCreate() {
         try {
+            // The game's Android/obb/<package> folder. Old games' expansion downloaders (Google's
+            // downloader library, as in Jetpack Joyride 1.8) write their .obb there without making
+            // the folder first; since Android 11 an app cannot make it itself, so the download
+            // fails with ENOENT. getObbDir() asks the system to make it.
+            getContext().getObbDir();
+        } catch (Throwable ignored) {
+            // Not having the folder only matters to games that download an .obb.
+        }
+        try {
             dir = new File(getContext().getFilesDir(), "pocketrelic-log");
             if (!dir.isDirectory() && !dir.mkdirs()) return true;
             // run-1 is this run, run-2 the one before, and so on.
