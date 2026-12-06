@@ -3,6 +3,22 @@
 Each release's section becomes its notes on the releases page. Add the next version's section
 here before tagging it (see *Releases* in the README).
 
+## 0.2.4
+
+**Jetpack Joyride 1.8.8**
+- Plays fully offline. Converting the 1.8.8 APK (version code 1808007) now also:
+  - turns off the "download the newest version" prompts, which appeared after a while of
+    playing;
+  - lets **S.A.M.** work without an internet connection. S.A.M.'s daily challenge used to wait
+    for Halfbrick's server clock, which no longer exists; it now uses your phone's clock.
+- Only that exact build of the game is changed, and nothing from the game is included in
+  PocketRelic. Convert the game again to get this.
+
+**Games**
+- Old Android games that download their data (.obb) on first start, such as Jetpack Joyride
+  1.8, can save it again: PocketRelic now makes the game's `Android/obb` folder before the game
+  starts. Convert the game again to get this.
+
 ## 0.2.3
 
 **In-game menu**
