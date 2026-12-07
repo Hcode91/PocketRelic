@@ -20,11 +20,14 @@ here before tagging it (see *Releases* in the README).
 - Convert the game again to get this.
 
 **Games**
-- OUYA Unity games that read their controls through the OUYA plugin (Stolen Presents and
-  others) now see controller input, from the touch pad and from real controllers. The game's
-  Unity code was asking Android for a library called `liblib-ouya-ndk.so`, which doesn't
-  exist, so every button press went nowhere. PocketRelic now points it at the
+- OUYA Unity games that read their controls through the OUYA plugin now see controller input.
+  The game's Unity code was asking Android for a library called `liblib-ouya-ndk.so`, which
+  doesn't exist, so every button press went nowhere. PocketRelic now points it at the
   `lib-ouya-ndk.so` the game already ships and loads. Convert the game again to get this.
+- Unity games that use the InControl input library (Stolen Presents) now see the "OUYA Game
+  Controller". InControl only used its OUYA controller layout on Linux, so on a phone the
+  controller was an unknown device and no button reached the game. For these games pick the
+  input mode **Virtual controller (Shizuku)** for the touch pad. Convert the game again to get this.
 
 ## 0.2.5
 

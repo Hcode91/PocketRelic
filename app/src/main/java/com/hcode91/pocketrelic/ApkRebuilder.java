@@ -164,7 +164,7 @@ public final class ApkRebuilder {
             boolean lootGame=false;
             {
                 // OUYA Unity plugin: C# asks for liblib-ouya-ndk.so, so the game reads no controller input.
-                java.util.Map<String,byte[]> assemblies=new java.util.LinkedHashMap<>();java.util.List<String> names=new java.util.ArrayList<>();long budget=128L*1024*1024;
+                java.util.Map<String,byte[]> assemblies=new java.util.LinkedHashMap<>(),inControl=new java.util.LinkedHashMap<>();java.util.List<String> names=new java.util.ArrayList<>();long budget=128L*1024*1024;
                 byte[] marker=UnityOuyaNdkNameRule.NAME.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
                 for(ZipEntry e:java.util.Collections.list(zip.entries())){
                     names.add(e.getName());
@@ -172,11 +172,17 @@ public final class ApkRebuilder {
                     byte[] current=replacements.get(e.getName());
                     byte[] bytes=current!=null?current:readBounded(zip.getInputStream(e),32*1024*1024);budget-=bytes.length;
                     if(contains(bytes,marker))assemblies.put(e.getName(),bytes);
+                    if(InControlOuyaProfileRule.candidate(bytes))inControl.put(e.getName(),bytes);
                     if(e.getName().endsWith("/Assembly-CSharp.dll")&&LootNetworkingOfflineRule.namesServer(bytes))lootGame=true;
                 }
                 UnityOuyaNdkNameRule.Result ndk=UnityOuyaNdkNameRule.apply(assemblies,names);
                 replacements.putAll(ndk.replacements);
                 if(ndk.status!=CompatibilityEvidence.Status.SKIPPED)result.compatibilityReport=(result.compatibilityReport==null||result.compatibilityReport.isEmpty()?"":result.compatibilityReport+"\n")+ndk.line();
+                // InControl games (Stolen Presents): its OUYA controller profile is Linux-only.
+                for(java.util.Map.Entry<String,byte[]> done:ndk.replacements.entrySet())if(inControl.containsKey(done.getKey()))inControl.put(done.getKey(),done.getValue());
+                InControlOuyaProfileRule.Result profile=InControlOuyaProfileRule.apply(inControl);
+                replacements.putAll(profile.replacements);
+                if(profile.status!=CompatibilityEvidence.Status.SKIPPED)result.compatibilityReport=(result.compatibilityReport==null||result.compatibilityReport.isEmpty()?"":result.compatibilityReport+"\n")+profile.line();
             }
             String nativeWarnings=NativeStartupChecks.inspect(zip,replacements);
             boolean appendBridge=false,touchHooked=false,protectedDex=false;int nextDex=2;
