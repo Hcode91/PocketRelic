@@ -211,6 +211,12 @@ public final class ApkRebuilder {
                     replacements.putAll(loot.replacements);input.putAll(loot.replacements);appendBridge|=loot.needsBridge;
                     result.compatibilityReport+=(result.compatibilityReport.isEmpty()?"":"\n\n")+loot.line();
                 }
+                if(!protectedDex){
+                    // OUYA Unity plugin drops events of controllers the OUYA SDK doesn't know; hand them to Unity.
+                    OuyaUnityForwardRule.Result fwd=OuyaUnityForwardRule.apply(input);
+                    replacements.putAll(fwd.replacements);input.putAll(fwd.replacements);
+                    if(fwd.status!=CompatibilityEvidence.Status.SKIPPED)result.compatibilityReport+=(result.compatibilityReport.isEmpty()?"":"\n\n")+fwd.line();
+                }
                 java.util.List<String> names=new java.util.ArrayList<>();for(ZipEntry e:java.util.Collections.list(zip.entries()))names.add(e.getName());
                 if(runtimeRepair){
                     SurfaceDetachRule.Result guard=SurfaceDetachRule.apply(input,result.launcherActivities);

@@ -276,6 +276,7 @@ def compileHostTests = tasks.register('compileHostTests', JavaCompile) {
             'tests/JetpackJoyrideOfflineRuleTest.java',
             'tests/UnityOuyaNdkNameRuleTest.java',
             'tests/LootNetworkingOfflineRuleTest.java',
+            'tests/OuyaUnityForwardRuleTest.java',
             'tests/LootServerTest.java',
             'tests/InControlOuyaProfileRuleTest.java',
             'tests/UhidGamepadTest.java',

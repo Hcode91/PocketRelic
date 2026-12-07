@@ -28,6 +28,11 @@ here before tagging it (see *Releases* in the README).
   Controller". InControl only used its OUYA controller layout on Linux, so on a phone the
   controller was an unknown device and no button reached the game. For these games pick the
   input mode **Virtual controller (Shizuku)** for the touch pad. Convert the game again to get this.
+- OUYA Unity games no longer throw away controller input from a controller the OUYA system
+  doesn't know. The OUYA plugin only passed on buttons and sticks from controllers paired with
+  an OUYA console; anything else (the virtual controller, a real pad on your phone) was logged
+  as "Failed to find playerId" and dropped before Unity saw it. Those events now go to Unity.
+  This is what was still stopping Stolen Presents. Convert the game again to get this.
 
 ## 0.2.5
 
