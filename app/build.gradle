@@ -229,6 +229,7 @@ def compileHostTests = tasks.register('compileHostTests', JavaCompile) {
             'src/main/java/com/hcode91/pocketrelic/JetpackJoyrideOfflineRule.java',
             'src/main/java/com/hcode91/pocketrelic/UnityOuyaNdkNameRule.java',
             'src/main/java/com/hcode91/pocketrelic/LootNetworkingOfflineRule.java',
+            'src/main/java/com/hcode91/pocketrelic/OuyaUnityForwardRule.java',
             'src/main/java/com/hcode91/pocketrelic/InControlOuyaProfileRule.java',
             'src/main/java/com/hcode91/pocketrelic/DotNetMetadata.java',
             'src/main/java/com/hcode91/pocketrelic/UhidGamepad.java',
