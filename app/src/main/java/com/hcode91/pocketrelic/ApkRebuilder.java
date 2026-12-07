@@ -75,6 +75,11 @@ public final class ApkRebuilder {
     static final String CHEAT_MARKER="assets/pocketouya/cheats";
     /** Marker asset that starts the game with its touch controls hidden (TouchControls.HIDDEN_MARKER). */
     static final String HIDDEN_MARKER="assets/pocketouya/controls_hidden";
+    /**
+     * Marker asset for an OUYA Unity game that reads controllers through Unity's own input (InControl):
+     * the touch controls' Auto mode then uses the Shizuku virtual controller (TouchControls.UNITY_INPUT_MARKER).
+     */
+    static final String UNITY_INPUT_MARKER="assets/pocketouya/unity_input";
     static final String CHEAT_LIBRARY="libpocketouya_cheatmem.so";
 
     /**
@@ -161,7 +166,7 @@ public final class ApkRebuilder {
                     if(jjr.status!=CompatibilityEvidence.Status.SKIPPED)result.compatibilityReport=(result.compatibilityReport==null||result.compatibilityReport.isEmpty()?"":result.compatibilityReport+"\n")+jjr.line();
                 }
             }
-            boolean lootGame=false;
+            boolean lootGame=false,unityInput=false;
             {
                 // OUYA Unity plugin: C# asks for liblib-ouya-ndk.so, so the game reads no controller input.
                 java.util.Map<String,byte[]> assemblies=new java.util.LinkedHashMap<>(),inControl=new java.util.LinkedHashMap<>();java.util.List<String> names=new java.util.ArrayList<>();long budget=128L*1024*1024;
@@ -181,6 +186,7 @@ public final class ApkRebuilder {
                 // InControl games (Stolen Presents): its OUYA controller profile is Linux-only.
                 for(java.util.Map.Entry<String,byte[]> done:ndk.replacements.entrySet())if(inControl.containsKey(done.getKey()))inControl.put(done.getKey(),done.getValue());
                 InControlOuyaProfileRule.Result profile=InControlOuyaProfileRule.apply(inControl);
+                unityInput=!inControl.isEmpty();
                 replacements.putAll(profile.replacements);
                 if(profile.status!=CompatibilityEvidence.Status.SKIPPED)result.compatibilityReport=(result.compatibilityReport==null||result.compatibilityReport.isEmpty()?"":result.compatibilityReport+"\n")+profile.line();
             }
@@ -246,7 +252,7 @@ public final class ApkRebuilder {
                 Enumeration<? extends ZipEntry> entries=zip.entries();
                 while(entries.hasMoreElements()){
                     ZipEntry entry=entries.nextElement();String name=entry.getName();
-                    if(isOldSignature(name)||entry.isDirectory()||name.equals(ConversionRecord.ENTRY)||(name.equals(CHEAT_MARKER)&&!cheatMenu)||(name.equals(HIDDEN_MARKER)&&!(controlsHidden&&touchHooked))||name.endsWith("/"+CHEAT_LIBRARY))continue;
+                    if(isOldSignature(name)||entry.isDirectory()||name.equals(ConversionRecord.ENTRY)||(name.equals(CHEAT_MARKER)&&!cheatMenu)||(name.equals(HIDDEN_MARKER)&&!(controlsHidden&&touchHooked))||name.equals(UNITY_INPUT_MARKER)||name.endsWith("/"+CHEAT_LIBRARY))continue;
                     byte[] replacement=name.equals("AndroidManifest.xml")?result.manifest:replacements.get(name);
                     ZipEntry target=new ZipEntry(name);target.setTime(entry.getTime());
                     if(entry.getMethod()==ZipEntry.STORED){
@@ -267,6 +273,7 @@ public final class ApkRebuilder {
                     target.setSize(added.getValue().length);target.setCompressedSize(added.getValue().length);target.setCrc(crc.getValue());
                     output.putNextEntry(target);output.write(added.getValue());output.closeEntry();
                 }
+                if(unityInput&&touchHooked){output.putNextEntry(new ZipEntry(UNITY_INPUT_MARKER));output.write(new byte[]{'1'});output.closeEntry();}
                 if(controlsHidden&&touchHooked&&zip.getEntry(HIDDEN_MARKER)==null){output.putNextEntry(new ZipEntry(HIDDEN_MARKER));output.write(new byte[]{'1'});output.closeEntry();}
                 if(cheatMenu&&zip.getEntry(CHEAT_MARKER)==null){output.putNextEntry(new ZipEntry(CHEAT_MARKER));output.write(new byte[]{'1'});output.closeEntry();}
                 if(cheatMenu)for(java.util.Map.Entry<String,byte[]> lib:cheatLibraries(zip,cheats[0],cheats[1]).entrySet()){

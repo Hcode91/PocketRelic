@@ -53,6 +53,7 @@ public final class TouchControls extends FrameLayout {
     private Stick leftStick,rightStick;
     private float scale=1f;
     private final VirtualPad.Sink nativeSink;
+    private final boolean unityInput;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final List<View> panels=new ArrayList<>();
     private boolean usable=true,shown=true;
@@ -97,10 +98,11 @@ public final class TouchControls extends FrameLayout {
             try{detected=new MarmaladePadSink(activity,false);}catch(Exception|LinkageError absent){detected=null;}}}}
         }
         nativeSink=detected;
+        unityInput=nativeSink instanceof OuyaPadSink&&hasAsset(activity,UNITY_INPUT_MARKER);
         android.content.SharedPreferences settings=activity.getSharedPreferences("pocketouya_touch_settings_v1",Activity.MODE_PRIVATE);
         int mode=settings.getInt("mode",0);
         if(nativeSink instanceof LegacyOuyaPadSink&&!settings.getBoolean("legacy_json_v1",false)){mode=0;settings.edit().putInt("mode",0).putBoolean("legacy_json_v1",true).apply();}
-        Log.i("PocketRelicControls","Input route: "+(nativeSink instanceof LegacyOuyaPadSink?"legacy OUYA JSON controller":nativeSink instanceof OuyaPadSink?"OUYA native":nativeSink instanceof GameMakerPadSink?"GameMaker controller":nativeSink instanceof Ue3PadSink?"Unreal Engine 3 controller":nativeSink instanceof AirPadSink?"Adobe AIR GameInput controller":nativeSink instanceof MarmaladePadSink?"Marmalade":"Android fallback")+"; mode="+mode);
+        Log.i("PocketRelicControls","Input route: "+(nativeSink instanceof LegacyOuyaPadSink?"legacy OUYA JSON controller":nativeSink instanceof OuyaPadSink?(unityInput?"virtual controller via Shizuku (Unity input game; OUYA native until it connects)":"OUYA native"):nativeSink instanceof GameMakerPadSink?"GameMaker controller":nativeSink instanceof Ue3PadSink?"Unreal Engine 3 controller":nativeSink instanceof AirPadSink?"Adobe AIR GameInput controller":nativeSink instanceof MarmaladePadSink?"Marmalade":"Android fallback")+"; mode="+mode);
         pad=createPad(activity,mode);
         // OUYA controller layout for every game: left stick above the d-pad on the left, O/U/Y/A above
         // the right stick on the right, L1/L2 and R1/R2 on the shoulders, Menu in the middle.
@@ -146,6 +148,11 @@ public final class TouchControls extends FrameLayout {
     }
     /** Marker asset added at conversion when "Start with the touch controls hidden" was ticked. */
     static final String HIDDEN_MARKER="pocketouya/controls_hidden";
+    /** Marker asset added at conversion for an OUYA Unity game that reads controllers through Unity's input (InControl). */
+    static final String UNITY_INPUT_MARKER="pocketouya/unity_input";
+    private static boolean hasAsset(Activity activity,String name){
+        try{activity.getAssets().open(name).close();return true;}catch(Exception absent){return false;}
+    }
     private static boolean hiddenByDefault(Activity activity){
         try{activity.getAssets().open(HIDDEN_MARKER).close();return true;}catch(Exception absent){return false;}
     }
@@ -224,7 +231,7 @@ public final class TouchControls extends FrameLayout {
     }
     private void chooseInput(){
         releasePad();
-        String[] options=new String[]{nativeSink instanceof LegacyOuyaPadSink?"Auto (legacy OUYA JSON)":nativeSink instanceof GameMakerPadSink?"Auto (GameMaker controller)":nativeSink instanceof Ue3PadSink?"Auto (Unreal Engine 3 controller)":nativeSink instanceof AirPadSink?"Auto (Adobe AIR controller)":nativeSink instanceof MarmaladePadSink?"Auto (Marmalade keys)":nativeSink==null?"Auto (virtual controller via Shizuku)":"Auto (OUYA native)","Android gamepad","Keyboard","Virtual controller (Shizuku)"};
+        String[] options=new String[]{nativeSink instanceof LegacyOuyaPadSink?"Auto (legacy OUYA JSON)":nativeSink instanceof GameMakerPadSink?"Auto (GameMaker controller)":nativeSink instanceof Ue3PadSink?"Auto (Unreal Engine 3 controller)":nativeSink instanceof AirPadSink?"Auto (Adobe AIR controller)":nativeSink instanceof MarmaladePadSink?"Auto (Marmalade keys)":nativeSink==null||unityInput?"Auto (virtual controller via Shizuku)":"Auto (OUYA native)","Android gamepad","Keyboard","Virtual controller (Shizuku)"};
         new android.app.AlertDialog.Builder(activity).setTitle("Game input mode").setItems(options,(dialog,which)->{
             releasePad();usable=true;
             try{pad=createPad(activity,which);}catch(Exception error){usable=false;Log.e("PocketRelicControls","Input mode unavailable",error);return;}
@@ -280,6 +287,8 @@ public final class TouchControls extends FrameLayout {
     private VirtualPad createPad(Activity activity,int mode)throws Exception{
         // Shizuku virtual controller: a real "OUYA Game Controller" input device; falls back to the in-game route until connected.
         if(mode==3)return new VirtualPad(new VirtualDeviceSink(activity,nativeSink!=null?nativeSink:new AndroidPadSink(activity,false)));
+        // A Unity game reading InControl sees only real input devices, so the virtual controller is its route.
+        if(mode==0&&unityInput)return new VirtualPad(new VirtualDeviceSink(activity,nativeSink));
         if(mode==0&&nativeSink!=null)return new VirtualPad(nativeSink);
         if(mode==0)return new VirtualPad(new VirtualDeviceSink(activity,new AndroidPadSink(activity,false)));
         if(mode==2&&nativeSink instanceof MarmaladePadSink)return new VirtualPad(new MarmaladePadSink(activity,true));

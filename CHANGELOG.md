@@ -33,6 +33,10 @@ here before tagging it (see *Releases* in the README).
   an OUYA console; anything else (the virtual controller, a real pad on your phone) was logged
   as "Failed to find playerId" and dropped before Unity saw it. Those events now go to Unity.
   This is what was still stopping Stolen Presents. Convert the game again to get this.
+- For OUYA Unity games that read controllers through Unity's own input (InControl, e.g. Stolen
+  Presents), the touch controls' **Auto** mode now uses the **Virtual controller (Shizuku)**:
+  these games only see real input devices, so the OUYA native route Auto used before did nothing.
+  Until Shizuku connects, the pad still goes the old way. Convert the game again to get this.
 
 ## 0.2.5
 
