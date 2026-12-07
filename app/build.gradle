@@ -228,6 +228,7 @@ def compileHostTests = tasks.register('compileHostTests', JavaCompile) {
             'src/main/java/com/hcode91/pocketrelic/ScaleformGlesRule.java',
             'src/main/java/com/hcode91/pocketrelic/JetpackJoyrideOfflineRule.java',
             'src/main/java/com/hcode91/pocketrelic/UnityOuyaNdkNameRule.java',
+            'src/main/java/com/hcode91/pocketrelic/LootNetworkingOfflineRule.java',
             'src/main/java/com/hcode91/pocketrelic/UhidGamepad.java',
             'src/main/java/com/hcode91/pocketrelic/StoreClient.java',
             'src/main/java/com/hcode91/pocketrelic/OuyaControllerPlayersRule.java',
@@ -252,7 +253,7 @@ def compileHostTests = tasks.register('compileHostTests', JavaCompile) {
             'src/main/java/com/hcode91/pocketrelic/ManifestPatcher.java',
             'src/main/java/com/hcode91/pocketrelic/GameLogProviderRule.java',
             'src/main/java/com/hcode91/pocketrelic/TombstoneText.java')
-    source rootProject.fileTree('game-bridge/src') { include '**/*.java'; exclude '**/TouchControls.java'; exclude '**/CheatMenu.java'; exclude '**/AndroidPadSink.java'; exclude '**/AirPadSink.java'; exclude '**/VirtualDeviceSink.java'; exclude '**/GameLog.java'; exclude '**/SaveStore.java' }
+    source rootProject.fileTree('game-bridge/src') { include '**/*.java'; exclude '**/TouchControls.java'; exclude '**/CheatMenu.java'; exclude '**/AndroidPadSink.java'; exclude '**/AirPadSink.java'; exclude '**/VirtualDeviceSink.java'; exclude '**/GameLog.java'; exclude '**/SaveStore.java'; exclude '**/LootNetworking.java' }
     source rootProject.fileTree('tests/bridge-stubs') { include '**/*.java' }
     source rootProject.files(
             'tests/PlatformCrashRulesTest.java',
@@ -272,6 +273,8 @@ def compileHostTests = tasks.register('compileHostTests', JavaCompile) {
             'tests/ScaleformGlesRuleTest.java',
             'tests/JetpackJoyrideOfflineRuleTest.java',
             'tests/UnityOuyaNdkNameRuleTest.java',
+            'tests/LootNetworkingOfflineRuleTest.java',
+            'tests/LootServerTest.java',
             'tests/UhidGamepadTest.java',
             'tests/VirtualPadStateTest.java',
             'tests/MemoryScannerTest.java',

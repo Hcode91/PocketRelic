@@ -5,6 +5,20 @@ here before tagging it (see *Releases* in the README).
 
 ## 0.2.6
 
+**Forsaken Planet**
+- Gets past its login screen. LOOT's account server (lootnetworking.com) shut down, so the game
+  stopped at "Try again". PocketRelic now answers it on the phone: guest login, LOOT login (any
+  email and password work, they're only stored on your phone), the store, your loadout and match
+  results.
+- Your coins, XP, story progress and gear are saved on the phone (and included in save
+  backups). As a guest the game itself only keeps your XP until you close it; make an account when
+  it asks, or log in, to keep it.
+- LOOT's item list and prices were on their server and are lost, so the store is rebuilt from the
+  characters, UFOs, guns, hats and weapons in the game, with PocketRelic's own coin prices and
+  level requirements. You start with 250 coins and a full starter loadout, and matches pay coins
+  (10 + your score / 10). Nothing can be bought with real money.
+- Convert the game again to get this.
+
 **Games**
 - OUYA Unity games that read their controls through the OUYA plugin (Stolen Presents and
   others) now see controller input, from the touch pad and from real controllers. The game's

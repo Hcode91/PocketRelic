@@ -161,6 +161,7 @@ public final class ApkRebuilder {
                     if(jjr.status!=CompatibilityEvidence.Status.SKIPPED)result.compatibilityReport=(result.compatibilityReport==null||result.compatibilityReport.isEmpty()?"":result.compatibilityReport+"\n")+jjr.line();
                 }
             }
+            boolean lootGame=false;
             {
                 // OUYA Unity plugin: C# asks for liblib-ouya-ndk.so, so the game reads no controller input.
                 java.util.Map<String,byte[]> assemblies=new java.util.LinkedHashMap<>();java.util.List<String> names=new java.util.ArrayList<>();long budget=128L*1024*1024;
@@ -171,6 +172,7 @@ public final class ApkRebuilder {
                     byte[] current=replacements.get(e.getName());
                     byte[] bytes=current!=null?current:readBounded(zip.getInputStream(e),32*1024*1024);budget-=bytes.length;
                     if(contains(bytes,marker))assemblies.put(e.getName(),bytes);
+                    if(e.getName().endsWith("/Assembly-CSharp.dll")&&LootNetworkingOfflineRule.namesServer(bytes))lootGame=true;
                 }
                 UnityOuyaNdkNameRule.Result ndk=UnityOuyaNdkNameRule.apply(assemblies,names);
                 replacements.putAll(ndk.replacements);
@@ -196,6 +198,12 @@ public final class ApkRebuilder {
                 if(touch){
                     GameCompatibilityPatcher.Result plan=GameCompatibilityPatcher.patch(input,result.launcherActivities,touch);
                     replacements.putAll(plan.dex);input.putAll(plan.dex);appendBridge=plan.needsBridge();touchHooked=plan.touchEnabled;protectedDex=plan.protectedDex;result.compatibilityReport+=(result.compatibilityReport.isEmpty()?"":"\n\n")+plan.report;
+                }
+                if(touch&&lootGame&&!protectedDex){
+                    // Forsaken Planet: LOOT's account server is gone; answer it on the phone.
+                    LootNetworkingOfflineRule.Result loot=LootNetworkingOfflineRule.apply(input,true);
+                    replacements.putAll(loot.replacements);input.putAll(loot.replacements);appendBridge|=loot.needsBridge;
+                    result.compatibilityReport+=(result.compatibilityReport.isEmpty()?"":"\n\n")+loot.line();
                 }
                 java.util.List<String> names=new java.util.ArrayList<>();for(ZipEntry e:java.util.Collections.list(zip.entries()))names.add(e.getName());
                 if(runtimeRepair){
