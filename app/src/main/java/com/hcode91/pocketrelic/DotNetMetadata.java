@@ -11,14 +11,14 @@ import java.nio.charset.StandardCharsets;
  * rules report as "layout not recognised" and leave the file unchanged.
  */
 final class DotNetMetadata {
-    static final int TYPEDEF = 0x02, METHODDEF = 0x06, MODULEREF = 0x1A;
+    static final int TYPEDEF = 0x02, METHODDEF = 0x06, MEMBERREF = 0x0A, MODULEREF = 0x1A;
 
     final byte[] pe;
     final ByteBuffer b;
     private final int secTable, sections;
     final int strings, stringsSize, userStrings, userStringsSize;
     private final int[] count = new int[64], tableStart = new int[0x1B], rowSize = new int[0x1B];
-    private final int str;
+    private final int str, blobSize;
 
     static void need(boolean ok, String why) { if (!ok) throw new IllegalArgumentException(why); }
 
@@ -68,6 +68,7 @@ final class DotNetMetadata {
         if ((heaps & 0x40) != 0) q += 4;
         str = (heaps & 1) != 0 ? 4 : 2;
         int guid = (heaps & 2) != 0 ? 4 : 2, blob = (heaps & 4) != 0 ? 4 : 2;
+        blobSize = blob;
         int typeDefOrRef = coded(2, 0x02, 0x01, 0x1b);
         int hasConstant = coded(2, 0x04, 0x08, 0x17);
         int hasCustomAttribute = coded(5, 0x06, 0x04, 0x01, 0x02, 0x08, 0x09, 0x0a, 0x00, 0x0e, 0x17, 0x14, 0x11, 0x1a, 0x1b, 0x20, 0x23, 0x26, 0x27, 0x28, 0x2a, 0x2c, 0x2b);
@@ -115,6 +116,7 @@ final class DotNetMetadata {
     int rows(int table) { return count[table]; }
     int rowSize(int table) { return rowSize[table]; }
     int stringIndexSize() { return str; }
+    int blobIndexSize() { return blobSize; }
     /** File offset of row {@code n} (1-based) of a table. */
     int row(int table, int n) { need(n >= 1 && n <= count[table], "row out of range"); return tableStart[table] + (n - 1) * rowSize[table]; }
     int idx(int table) { return count[table] > 0xffff ? 4 : 2; }

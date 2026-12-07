@@ -37,6 +37,17 @@ here before tagging it (see *Releases* in the README).
   Presents), the touch controls' **Auto** mode now uses the **Virtual controller (Shizuku)**:
   these games only see real input devices, so the OUYA native route Auto used before did nothing.
   Until Shizuku connects, the pad still goes the old way. Convert the game again to get this.
+- Stolen Presents' controls were still dead after those fixes, for three more reasons, all fixed:
+  - The OUYA SDK gives each controller a player number by asking the OUYA console's controller
+    service, which a phone doesn't have, so every controller was "player -1". The fix that hands
+    out player numbers on the phone now also finds the SDK's lookups when the game's copy of the
+    SDK has scrambled names, as Stolen Presents' does.
+  - InControl only turned on its OUYA controllers on OUYA hardware. It now turns them on once the
+    OUYA plugin has started.
+  - The virtual controller now sends the OUYA button codes these games read (O, U, Y, A and the
+    d-pad as OUYA keys).
+  Use the **Virtual controller (Shizuku)** (Auto picks it when Shizuku is running). Convert the
+  game again, from the original APK, to get this.
 
 ## 0.2.5
 

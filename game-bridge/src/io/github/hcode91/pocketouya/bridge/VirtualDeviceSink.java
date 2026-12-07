@@ -31,7 +31,11 @@ public final class VirtualDeviceSink implements VirtualPad.Sink {
         boolean unity;
         try { Class.forName("com.unity3d.player.UnityPlayer", false, activity.getClassLoader()); unity = true; }
         catch (ClassNotFoundException | LinkageError notUnity) { unity = false; }
-        state = new VirtualPadState(unity);
+        // A Unity game marked as reading InControl's OUYA devices (the OUYA plugin's input) wants
+        // the OUYA key codes (O 96, A 97, U 99, Y 100, d-pad 19-22), i.e. the Android key order.
+        boolean ouyaInput = false;
+        try { activity.getAssets().open(TouchControls.UNITY_INPUT_MARKER).close(); ouyaInput = true; } catch (Exception absent) { }
+        state = new VirtualPadState(unity && !ouyaInput);
         new Thread(new Runnable() { public void run() { connect(activity); } }, "pocketouya-virtual-pad").start();
     }
 

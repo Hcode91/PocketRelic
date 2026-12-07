@@ -148,7 +148,11 @@ public final class TouchControls extends FrameLayout {
     }
     /** Marker asset added at conversion when "Start with the touch controls hidden" was ticked. */
     static final String HIDDEN_MARKER="pocketouya/controls_hidden";
-    /** Marker asset added at conversion for an OUYA Unity game that reads controllers through Unity's input (InControl). */
+    /**
+     * Marker asset added at conversion for an OUYA Unity game that reads controllers through InControl's
+     * OUYA devices: only a real input device the OUYA SDK gives a player number reaches them, so Auto
+     * uses the virtual controller.
+     */
     static final String UNITY_INPUT_MARKER="pocketouya/unity_input";
     private static boolean hasAsset(Activity activity,String name){
         try{activity.getAssets().open(name).close();return true;}catch(Exception absent){return false;}
@@ -287,7 +291,7 @@ public final class TouchControls extends FrameLayout {
     private VirtualPad createPad(Activity activity,int mode)throws Exception{
         // Shizuku virtual controller: a real "OUYA Game Controller" input device; falls back to the in-game route until connected.
         if(mode==3)return new VirtualPad(new VirtualDeviceSink(activity,nativeSink!=null?nativeSink:new AndroidPadSink(activity,false)));
-        // A Unity game reading InControl sees only real input devices, so the virtual controller is its route.
+        // A game reading InControl's OUYA devices sees only real input devices with a player number: the virtual controller.
         if(mode==0&&unityInput)return new VirtualPad(new VirtualDeviceSink(activity,nativeSink));
         if(mode==0&&nativeSink!=null)return new VirtualPad(nativeSink);
         if(mode==0)return new VirtualPad(new VirtualDeviceSink(activity,new AndroidPadSink(activity,false)));

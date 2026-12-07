@@ -49,20 +49,61 @@ public final class OuyaControllerPlayersRule {
                 && AccessFlags.STATIC.isSet(mm.getAccessFlags()) && mm.getImplementation() != null;
     }
 
-    static boolean matches(ClassDef c) {
-        boolean player = false, device = false, ctx = false;
-        for (Method mm : c.getMethods()) { player |= lookup(mm, "getPlayerNumFromDeviceId"); device |= lookup(mm, "getDeviceIdFromPlayerNum"); }
-        for (Field fl : c.getFields()) ctx |= fl.getName().equals("appContext") && fl.getType().equals(CONTEXT) && AccessFlags.STATIC.isSet(fl.getAccessFlags());
-        return player && device && ctx;
+    /**
+     * The SDK's two provider lookups and the static Context they use. Named SDKs call them
+     * getPlayerNumFromDeviceId / getDeviceIdFromPlayerNum / appContext; obfuscated ones (Stolen
+     * Presents: c(I), b(I), d) are found by the provider query each one makes.
+     */
+    static final class Layout {
+        Method player, device; String context;
+        String role(Method mm) { return same(mm, player) ? "playerFor" : same(mm, device) ? "deviceFor" : null; }
+        static boolean same(Method a, Method b) {
+            return b != null && a.getName().equals(b.getName()) && a.getParameterTypes().equals(b.getParameterTypes()) && a.getReturnType().equals(b.getReturnType());
+        }
     }
 
+    static Set<String> strings(Method mm) {
+        Set<String> out = new HashSet<>();
+        if (mm.getImplementation() == null) return out;
+        for (org.jf.dexlib2.iface.instruction.Instruction i : mm.getImplementation().getInstructions())
+            if (i instanceof org.jf.dexlib2.iface.instruction.ReferenceInstruction
+                    && ((org.jf.dexlib2.iface.instruction.ReferenceInstruction) i).getReference() instanceof org.jf.dexlib2.iface.reference.StringReference)
+                out.add(((org.jf.dexlib2.iface.reference.StringReference) ((org.jf.dexlib2.iface.instruction.ReferenceInstruction) i).getReference()).getString());
+        return out;
+    }
+
+    static Layout layout(ClassDef c) {
+        Layout l = new Layout();
+        int players = 0, devices = 0;
+        for (Method mm : c.getMethods()) {
+            boolean shaped = String.join("", mm.getParameterTypes()).equals("I") && mm.getReturnType().equals("I")
+                    && AccessFlags.STATIC.isSet(mm.getAccessFlags()) && mm.getImplementation() != null;
+            if (!shaped) continue;
+            Set<String> s = strings(mm);
+            if (mm.getName().equals("getPlayerNumFromDeviceId") || s.contains("player_num") && s.contains("input_device_id = ?")) { l.player = mm; players++; }
+            else if (mm.getName().equals("getDeviceIdFromPlayerNum") || s.contains("input_device_id") && s.contains("player_num = ?")) { l.device = mm; devices++; }
+        }
+        String named = null, only = null; int statics = 0;
+        for (Field fl : c.getFields())
+            if (fl.getType().equals(CONTEXT) && AccessFlags.STATIC.isSet(fl.getAccessFlags())) {
+                statics++; only = fl.getName();
+                if (fl.getName().equals("appContext")) named = fl.getName();
+            }
+        l.context = named != null ? named : statics == 1 ? only : null;
+        return players == 1 && devices == 1 && l.context != null ? l : null;
+    }
+
+    static boolean matches(ClassDef c) { return layout(c) != null; }
+
     /** Prefix: if PocketouyaPlayers.local(appContext) answer with PocketouyaPlayers.<table>(arg) (v0 scratch; locals are unset at entry). */
-    static Method prefixed(Method original, String table) {
+    static Method prefixed(Method original, String table) { return prefixed(original, table, "appContext"); }
+
+    static Method prefixed(Method original, String table, String contextField) {
         MutableMethodImplementation body = new MutableMethodImplementation(original.getImplementation());
         int arg = body.getRegisterCount() - 1;
         Label start = body.newLabelForIndex(0);
         List<BuilderInstruction> pre = List.of(
-                new BuilderInstruction21c(Opcode.SGET_OBJECT, 0, new ImmutableFieldReference(CONTROLLER, "appContext", CONTEXT)),
+                new BuilderInstruction21c(Opcode.SGET_OBJECT, 0, new ImmutableFieldReference(CONTROLLER, contextField, CONTEXT)),
                 new BuilderInstruction35c(Opcode.INVOKE_STATIC, 1, 0, 0, 0, 0, 0, m(PLAYERS, "local", List.of(CONTEXT), "Z")),
                 new BuilderInstruction11x(Opcode.MOVE_RESULT, 0),
                 new BuilderInstruction21t(Opcode.IF_EQZ, 0, start),
@@ -217,8 +258,9 @@ public final class OuyaControllerPlayersRule {
                 for (ClassDef c : dex.getClasses()) { if (c.getType().equals(CONTROLLER)) controller = c; if (c.getType().equals(PLAYERS)) done = true; }
                 if (controller == null) continue;
                 if (done) { r.reason = "OUYA controller players already assigned locally"; return r; }
-                if (!matches(controller)) { r.status = CompatibilityEvidence.Status.UNSUPPORTED; r.reason = "OuyaController player lookup layout not recognised; unchanged"; return r; }
-                for (Method mm : controller.getMethods()) if ((lookup(mm, "getPlayerNumFromDeviceId") || lookup(mm, "getDeviceIdFromPlayerNum")) && mm.getImplementation().getRegisterCount() < 2) {
+                Layout layout = layout(controller);
+                if (layout == null) { r.status = CompatibilityEvidence.Status.UNSUPPORTED; r.reason = "OuyaController player lookup layout not recognised; unchanged"; return r; }
+                for (Method mm : controller.getMethods()) if (layout.role(mm) != null && mm.getImplementation().getRegisterCount() < 2) {
                     r.status = CompatibilityEvidence.Status.UNSUPPORTED; r.reason = "no scratch register in OuyaController lookups; unchanged"; return r;
                 }
                 if (apply) {
@@ -226,8 +268,9 @@ public final class OuyaControllerPlayersRule {
                     for (ClassDef c : dex.getClasses()) {
                         if (!c.getType().equals(CONTROLLER)) { pool.internClass(c); continue; }
                         List<Method> methods = new ArrayList<>();
+                        Layout own = layout(c);
                         for (Method mm : c.getMethods())
-                            methods.add(lookup(mm, "getPlayerNumFromDeviceId") ? prefixed(mm, "playerFor") : lookup(mm, "getDeviceIdFromPlayerNum") ? prefixed(mm, "deviceFor") : mm);
+                            methods.add(own.role(mm) != null ? prefixed(mm, own.role(mm), own.context) : mm);
                         pool.internClass(new ImmutableClassDef(c.getType(), c.getAccessFlags(), c.getSuperclass(), c.getInterfaces(), c.getSourceFile(), c.getAnnotations(), c.getFields(), methods));
                     }
                     pool.internClass(playersClass());

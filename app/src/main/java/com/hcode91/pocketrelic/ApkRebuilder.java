@@ -76,8 +76,10 @@ public final class ApkRebuilder {
     /** Marker asset that starts the game with its touch controls hidden (TouchControls.HIDDEN_MARKER). */
     static final String HIDDEN_MARKER="assets/pocketouya/controls_hidden";
     /**
-     * Marker asset for an OUYA Unity game that reads controllers through Unity's own input (InControl):
-     * the touch controls' Auto mode then uses the Shizuku virtual controller (TouchControls.UNITY_INPUT_MARKER).
+     * Marker asset for an OUYA Unity game whose controllers come through InControl's OUYA devices
+     * (InControlOuyaEverywhereRule applied): they read the OUYA plugin's input for controllers the
+     * OUYA SDK knows, so the touch controls' Auto mode uses the Shizuku virtual controller, in the
+     * OUYA key codes (TouchControls.UNITY_INPUT_MARKER).
      */
     static final String UNITY_INPUT_MARKER="assets/pocketouya/unity_input";
     static final String CHEAT_LIBRARY="libpocketouya_cheatmem.so";
@@ -169,7 +171,7 @@ public final class ApkRebuilder {
             boolean lootGame=false,unityInput=false;
             {
                 // OUYA Unity plugin: C# asks for liblib-ouya-ndk.so, so the game reads no controller input.
-                java.util.Map<String,byte[]> assemblies=new java.util.LinkedHashMap<>(),inControl=new java.util.LinkedHashMap<>();java.util.List<String> names=new java.util.ArrayList<>();long budget=128L*1024*1024;
+                java.util.Map<String,byte[]> assemblies=new java.util.LinkedHashMap<>(),inControl=new java.util.LinkedHashMap<>(),everywhere=new java.util.LinkedHashMap<>();java.util.List<String> names=new java.util.ArrayList<>();long budget=128L*1024*1024;
                 byte[] marker=UnityOuyaNdkNameRule.NAME.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
                 for(ZipEntry e:java.util.Collections.list(zip.entries())){
                     names.add(e.getName());
@@ -178,6 +180,7 @@ public final class ApkRebuilder {
                     byte[] bytes=current!=null?current:readBounded(zip.getInputStream(e),32*1024*1024);budget-=bytes.length;
                     if(contains(bytes,marker))assemblies.put(e.getName(),bytes);
                     if(InControlOuyaProfileRule.candidate(bytes))inControl.put(e.getName(),bytes);
+                    if(InControlOuyaEverywhereRule.candidate(bytes))everywhere.put(e.getName(),bytes);
                     if(e.getName().endsWith("/Assembly-CSharp.dll")&&LootNetworkingOfflineRule.namesServer(bytes))lootGame=true;
                 }
                 UnityOuyaNdkNameRule.Result ndk=UnityOuyaNdkNameRule.apply(assemblies,names);
@@ -186,9 +189,14 @@ public final class ApkRebuilder {
                 // InControl games (Stolen Presents): its OUYA controller profile is Linux-only.
                 for(java.util.Map.Entry<String,byte[]> done:ndk.replacements.entrySet())if(inControl.containsKey(done.getKey()))inControl.put(done.getKey(),done.getValue());
                 InControlOuyaProfileRule.Result profile=InControlOuyaProfileRule.apply(inControl);
-                unityInput=!inControl.isEmpty();
                 replacements.putAll(profile.replacements);
                 if(profile.status!=CompatibilityEvidence.Status.SKIPPED)result.compatibilityReport=(result.compatibilityReport==null||result.compatibilityReport.isEmpty()?"":result.compatibilityReport+"\n")+profile.line();
+                // ...and its OUYA Everywhere devices (the OUYA plugin's input) wait for OUYA hardware.
+                for(java.util.Map.Entry<String,byte[]> done:replacements.entrySet())if(everywhere.containsKey(done.getKey()))everywhere.put(done.getKey(),done.getValue());
+                InControlOuyaEverywhereRule.Result ouyaDevices=InControlOuyaEverywhereRule.apply(everywhere);
+                replacements.putAll(ouyaDevices.replacements);
+                if(ouyaDevices.status!=CompatibilityEvidence.Status.SKIPPED)result.compatibilityReport=(result.compatibilityReport==null||result.compatibilityReport.isEmpty()?"":result.compatibilityReport+"\n")+ouyaDevices.line();
+                unityInput=ouyaDevices.status==CompatibilityEvidence.Status.VERIFIED;
             }
             String nativeWarnings=NativeStartupChecks.inspect(zip,replacements);
             boolean appendBridge=false,touchHooked=false,protectedDex=false;int nextDex=2;
