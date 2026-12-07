@@ -22,6 +22,7 @@ public final class HostTests {
         com.hcode91.pocketrelic.SurfaceDetachRuleTest.main(new String[0]);
         com.hcode91.pocketrelic.ScaleformGlesRuleTest.main(new String[0]);
         com.hcode91.pocketrelic.JetpackJoyrideOfflineRuleTest.main(new String[0]);
+        com.hcode91.pocketrelic.UnityOuyaNdkNameRuleTest.main(new String[0]);
         com.hcode91.pocketrelic.UhidGamepadTest.main(new String[0]);
         VirtualPadStateTest.main(new String[0]);
         MemoryScannerTest.main(new String[0]);

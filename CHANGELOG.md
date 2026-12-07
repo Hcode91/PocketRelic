@@ -3,6 +3,15 @@
 Each release's section becomes its notes on the releases page. Add the next version's section
 here before tagging it (see *Releases* in the README).
 
+## 0.2.6
+
+**Games**
+- OUYA Unity games that read their controls through the OUYA plugin (Stolen Presents and
+  others) now see controller input, from the touch pad and from real controllers. The game's
+  Unity code was asking Android for a library called `liblib-ouya-ndk.so`, which doesn't
+  exist, so every button press went nowhere. PocketRelic now points it at the
+  `lib-ouya-ndk.so` the game already ships and loads. Convert the game again to get this.
+
 ## 0.2.5
 
 **Fixes**

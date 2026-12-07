@@ -161,6 +161,21 @@ public final class ApkRebuilder {
                     if(jjr.status!=CompatibilityEvidence.Status.SKIPPED)result.compatibilityReport=(result.compatibilityReport==null||result.compatibilityReport.isEmpty()?"":result.compatibilityReport+"\n")+jjr.line();
                 }
             }
+            {
+                // OUYA Unity plugin: C# asks for liblib-ouya-ndk.so, so the game reads no controller input.
+                java.util.Map<String,byte[]> assemblies=new java.util.LinkedHashMap<>();java.util.List<String> names=new java.util.ArrayList<>();long budget=128L*1024*1024;
+                byte[] marker=UnityOuyaNdkNameRule.NAME.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+                for(ZipEntry e:java.util.Collections.list(zip.entries())){
+                    names.add(e.getName());
+                    if(!UnityOuyaNdkNameRule.candidate(e.getName())||e.getSize()<=0||e.getSize()>32L*1024*1024||e.getSize()>budget)continue;
+                    byte[] current=replacements.get(e.getName());
+                    byte[] bytes=current!=null?current:readBounded(zip.getInputStream(e),32*1024*1024);budget-=bytes.length;
+                    if(contains(bytes,marker))assemblies.put(e.getName(),bytes);
+                }
+                UnityOuyaNdkNameRule.Result ndk=UnityOuyaNdkNameRule.apply(assemblies,names);
+                replacements.putAll(ndk.replacements);
+                if(ndk.status!=CompatibilityEvidence.Status.SKIPPED)result.compatibilityReport=(result.compatibilityReport==null||result.compatibilityReport.isEmpty()?"":result.compatibilityReport+"\n")+ndk.line();
+            }
             String nativeWarnings=NativeStartupChecks.inspect(zip,replacements);
             boolean appendBridge=false,touchHooked=false,protectedDex=false;int nextDex=2;
             if(touch||lowAddress){
@@ -254,6 +269,15 @@ public final class ApkRebuilder {
     }
 
     /** Reads a stream into memory, failing past a size limit. */
+    static boolean contains(byte[] data, byte[] needle) {
+        outer:
+        for (int i = 0; i + needle.length <= data.length; i++) {
+            for (int k = 0; k < needle.length; k++) if (data[i + k] != needle[k]) continue outer;
+            return true;
+        }
+        return false;
+    }
+
     static byte[] readBounded(InputStream in, int maximum) throws IOException {
         try(InputStream input=in; ByteArrayOutputStream output=new ByteArrayOutputStream()) {
             byte[] buffer=new byte[8192]; int total=0;
